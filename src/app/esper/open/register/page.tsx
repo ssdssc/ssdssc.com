@@ -3,6 +3,18 @@ import EsperRegisterForm from "@/components/esper/EsperRegisterForm";
 export const metadata = {
   title: "Register for Open Awards - ESPER '27",
   description: "Official registration portal for Open Awards at ESPER '27.",
+  openGraph: {
+    title: "Register for Open Awards - ESPER '27",
+    description: "Official registration portal for Open Awards at ESPER '27.",
+    url: "https://ssdssc.com/esper/open/register",
+    images: [{ url: "https://ssdssc.com/esper/og-image.png", width: 1200, height: 630, alt: "ESPER Awards '27" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Register for Open Awards - ESPER '27",
+    description: "Official registration portal for Open Awards at ESPER '27.",
+    images: ["https://ssdssc.com/esper/og-image.png"],
+  },
 };
 
 export default function OpenRegisterPage() {

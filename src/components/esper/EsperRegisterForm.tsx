@@ -274,21 +274,31 @@ export default function EsperRegisterForm({
     // ── 2. Required-field guard per registration type ─────────────────────────
     const missing: string[] = [];
 
-    // Contestant Image is required on all Esper registration pages
-    if (!contestantPhoto) missing.push("Contestant Image");
+    // Contestant Image is required on all Esper registration pages except Most Popular Science Union
+    if (!(type === "inter" && formData.awardCategory === "popular-union") && !contestantPhoto) {
+      missing.push("Contestant Image");
+    }
 
     if (type === "popular" || type === "inter") {
       if (!formData.schoolName.trim()) missing.push("School Name");
       if (!formData.presidentName.trim()) missing.push("President Name");
       if (!formData.contactNumber.trim()) missing.push("Contact Number");
-      if (!formData.emailAddress.trim()) missing.push("Email Address");
+      if (!formData.emailAddress.trim()) {
+        missing.push(
+          type === "inter" && formData.awardCategory === "popular-union"
+            ? "Science Union Email Address"
+            : "Email Address"
+        );
+      }
       if (!formData.awardCategory) missing.push("Award Category");
     }
 
     if (type === "inter") {
-      if (!formData.applicantName.trim()) missing.push("Applicant Name");
-      if (!formData.grade) missing.push("Grade");
-      if (!formData.applicantPhone.trim()) missing.push("Applicant Phone Number");
+      if (formData.awardCategory !== "popular-union") {
+        if (!formData.applicantName.trim()) missing.push("Applicant Name");
+        if (!formData.grade) missing.push("Grade");
+        if (!formData.applicantPhone.trim()) missing.push("Applicant Phone Number");
+      }
       // Category-specific links
       if (formData.awardCategory === "article-writer" && !formData.articleDocLink.trim()) missing.push("Google Docs Link");
       if (formData.awardCategory === "research-team" && !formData.researchDriveLink.trim()) missing.push("Google Drive Link");
@@ -366,8 +376,10 @@ export default function EsperRegisterForm({
       data.append("awardCategory", formData.awardCategory);
       data.append("confirmation", String(formData.confirmation));
 
-      // Contestant photo — attached for all registration types
-      if (contestantPhoto) data.append("contestantPhoto", contestantPhoto);
+      // Contestant photo — attached for all registration types except Most Popular Science Union
+      if (contestantPhoto && !(type === "inter" && formData.awardCategory === "popular-union")) {
+        data.append("contestantPhoto", contestantPhoto);
+      }
 
       if (type === "popular") {
         data.append("schoolName", formData.schoolName);
@@ -378,9 +390,11 @@ export default function EsperRegisterForm({
         data.append("schoolName", formData.schoolName);
         data.append("presidentName", formData.presidentName);
         data.append("contactNumber", formData.contactNumber);
-        data.append("applicantName", formData.applicantName);
-        data.append("grade", formData.grade);
-        data.append("applicantPhone", formData.applicantPhone);
+        if (formData.awardCategory !== "popular-union") {
+          data.append("applicantName", formData.applicantName);
+          data.append("grade", formData.grade);
+          data.append("applicantPhone", formData.applicantPhone);
+        }
         data.append("emailAddress", formData.emailAddress);
         if (schoolLogo) data.append("schoolLogo", schoolLogo);
 
@@ -796,103 +810,115 @@ export default function EsperRegisterForm({
                   </>
                 )}
 
-                {/* Applicant Name */}
-                <div className="form-row">
-                  <label htmlFor="applicant-name">Name</label>
-                  <div className="input-wrapper">
-                    <input
-                      className="form-control"
-                      id="applicant-name"
-                      name="applicantName"
-                      placeholder="Full name"
-                      required
-                      type="text"
-                      value={formData.applicantName}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
+                {!(type === "inter" && formData.awardCategory === "popular-union") && (
+                  <>
+                    {/* Applicant Name */}
+                    <div className="form-row">
+                      <label htmlFor="applicant-name">Name</label>
+                      <div className="input-wrapper">
+                        <input
+                          className="form-control"
+                          id="applicant-name"
+                          name="applicantName"
+                          placeholder="Full name"
+                          required
+                          type="text"
+                          value={formData.applicantName}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
 
-                {/* Grade (Inter / Intra) or Age (Open) */}
-                {type === "open" ? (
-                  <div className="form-row">
-                    <label htmlFor="applicant-age">Age</label>
-                    <div className="input-wrapper">
-                      <input
-                        className="form-control"
-                        id="applicant-age"
-                        name="age"
-                        placeholder="Must be 20 or under"
-                        min="1"
-                        max="20"
-                        required
-                        type="number"
-                        value={formData.age}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          if (val > 20) {
-                            setFormData((prev) => ({ ...prev, age: "20" }));
-                          } else if (val < 1 && e.target.value !== "") {
-                            setFormData((prev) => ({ ...prev, age: "" }));
-                          } else {
-                            handleChange(e);
-                          }
-                        }}
-                      />
+                    {/* Grade (Inter / Intra) or Age (Open) */}
+                    {type === "open" ? (
+                      <div className="form-row">
+                        <label htmlFor="applicant-age">Age</label>
+                        <div className="input-wrapper">
+                          <input
+                            className="form-control"
+                            id="applicant-age"
+                            name="age"
+                            placeholder="Must be 20 or under"
+                            min="1"
+                            max="20"
+                            required
+                            type="number"
+                            value={formData.age}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              if (val > 20) {
+                                setFormData((prev) => ({ ...prev, age: "20" }));
+                              } else if (val < 1 && e.target.value !== "") {
+                                setFormData((prev) => ({ ...prev, age: "" }));
+                              } else {
+                                handleChange(e);
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="form-row">
+                        <label htmlFor="grade">Grade</label>
+                        <div className="input-wrapper">
+                          <select
+                            className="form-control"
+                            id="grade"
+                            name="grade"
+                            required
+                            value={formData.grade}
+                            onChange={handleChange}
+                          >
+                            <option disabled value="">Select Grade...</option>
+                            {[6, 7, 8, 9, 10, 11, 12, 13].map((gradeNum) => (
+                              <option key={gradeNum} value={`Grade ${gradeNum}`}>
+                                Grade {gradeNum}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Phone Number */}
+                    <div className="form-row">
+                      <label htmlFor={type === "inter" ? "applicant-phone" : "contact-number"}>
+                        {type === "inter" ? "Phone Number" : "Phone Number"}
+                      </label>
+                      <div className="input-wrapper phone-input">
+                        <span className="country-code">+94</span>
+                        <input
+                          className="form-control"
+                          id={type === "inter" ? "applicant-phone" : "contact-number"}
+                          name={type === "inter" ? "applicantPhone" : "contactNumber"}
+                          placeholder="XX XXX XXXX"
+                          required
+                          type="tel"
+                          value={type === "inter" ? formData.applicantPhone : formData.contactNumber}
+                          onChange={handleChange}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="form-row">
-                    <label htmlFor="grade">Grade</label>
-                    <div className="input-wrapper">
-                      <select
-                        className="form-control"
-                        id="grade"
-                        name="grade"
-                        required
-                        value={formData.grade}
-                        onChange={handleChange}
-                      >
-                        <option disabled value="">Select Grade...</option>
-                        {[6, 7, 8, 9, 10, 11, 12, 13].map((gradeNum) => (
-                          <option key={gradeNum} value={`Grade ${gradeNum}`}>
-                            Grade {gradeNum}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                  </>
                 )}
-
-                {/* Phone Number */}
-                <div className="form-row">
-                  <label htmlFor={type === "inter" ? "applicant-phone" : "contact-number"}>
-                    {type === "inter" ? "Phone Number" : "Phone Number"}
-                  </label>
-                  <div className="input-wrapper phone-input">
-                    <span className="country-code">+94</span>
-                    <input
-                      className="form-control"
-                      id={type === "inter" ? "applicant-phone" : "contact-number"}
-                      name={type === "inter" ? "applicantPhone" : "contactNumber"}
-                      placeholder="XX XXX XXXX"
-                      required
-                      type="tel"
-                      value={type === "inter" ? formData.applicantPhone : formData.contactNumber}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
 
                 {/* Email Address */}
                 <div className="form-row">
-                  <label htmlFor="email-address">Email Address</label>
+                  <label htmlFor="email-address">
+                    {type === "inter" && formData.awardCategory === "popular-union"
+                      ? "Science Union Email Address"
+                      : "Email Address"}
+                  </label>
                   <div className="input-wrapper">
                     <input
                       className="form-control"
                       id="email-address"
                       name="emailAddress"
-                      placeholder="yourname@gmail.com"
+                      placeholder={
+                        type === "inter" && formData.awardCategory === "popular-union"
+                          ? "official@schoolunion.com"
+                          : "yourname@gmail.com"
+                      }
                       required
                       type="email"
                       value={formData.emailAddress}
@@ -902,60 +928,62 @@ export default function EsperRegisterForm({
                 </div>
 
                 {/* Contestant Image */}
-                <div className="form-row">
-                  <label htmlFor="contestant-photo">Contestant Image</label>
-                  <div className="input-wrapper">
-                    <label className={`file-upload-box ${contestantPhoto ? "has-file" : ""}`} htmlFor="contestant-photo">
-                      <div className="file-upload-icon">
-                        {contestantPhotoPreview ? (
-                          <img src={contestantPhotoPreview} alt="Contestant Preview" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, display: "block", flexShrink: 0 }} />
-                        ) : (
-                          <div style={{ width: 38, height: 38, background: "rgba(255,255,255,0.07)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                              <circle cx="12" cy="7" r="4"></circle>
+                {!(type === "inter" && formData.awardCategory === "popular-union") && (
+                  <div className="form-row">
+                    <label htmlFor="contestant-photo">Contestant Image</label>
+                    <div className="input-wrapper">
+                      <label className={`file-upload-box ${contestantPhoto ? "has-file" : ""}`} htmlFor="contestant-photo">
+                        <div className="file-upload-icon">
+                          {contestantPhotoPreview ? (
+                            <img src={contestantPhotoPreview} alt="Contestant Preview" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, display: "block", flexShrink: 0 }} />
+                          ) : (
+                            <div style={{ width: 38, height: 38, background: "rgba(255,255,255,0.07)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                              </svg>
+                            </div>
+                          )}
+                        </div>
+                        <div className="file-upload-text">
+                          <span className="file-upload-title">
+                            {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
+                          </span>
+                          <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended)</span>
+                        </div>
+                        {contestantPhoto && (
+                          <button
+                            type="button"
+                            className="file-upload-clear"
+                            title="Remove photo"
+                            onClick={clearContestantPhoto}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <line x1="18" y1="6" x2="6" y2="18"></line>
+                              <line x1="6" y1="6" x2="18" y2="18"></line>
                             </svg>
-                          </div>
+                          </button>
                         )}
-                      </div>
-                      <div className="file-upload-text">
-                        <span className="file-upload-title">
-                          {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
-                        </span>
-                        <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended)</span>
-                      </div>
-                      {contestantPhoto && (
-                        <button
-                          type="button"
-                          className="file-upload-clear"
-                          title="Remove photo"
-                          onClick={clearContestantPhoto}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                          </svg>
-                        </button>
-                      )}
-                      <input
-                        ref={contestantPhotoInputRef}
-                        className="file-input-hidden"
-                        id="contestant-photo"
-                        name="contestantPhoto"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) => setContestantPhoto(e.target.files?.[0] || null)}
-                      />
-                    </label>
+                        <input
+                          ref={contestantPhotoInputRef}
+                          className="file-input-hidden"
+                          id="contestant-photo"
+                          name="contestantPhoto"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => setContestantPhoto(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </div>
+                    <span className="field-subtext" style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      </svg>
+                      Securely stored and used only for certificates &amp; awards presentation.
+                    </span>
                   </div>
-                  <span className="field-subtext" style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                    Securely stored and used only for certificates &amp; awards presentation.
-                  </span>
-                </div>
+                )}
               </div>
 
               {/* Right Column: Submission Details & Dynamic Category Fields */}

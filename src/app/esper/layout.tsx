@@ -4,15 +4,33 @@ import BackgroundMusicPlayer from "@/components/esper/BackgroundMusicPlayer";
 export const metadata: Metadata = {
   title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
   description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+  metadataBase: new URL("https://ssdssc.com"),
   icons: {
-    icon: [
-      {
-        url: "/esper/favicon_esper.png",
-        type: "image/png",
-      },
-    ],
+    icon: [{ url: "/esper/favicon_esper.png", type: "image/png" }],
     apple: "/esper/favicon_esper.png",
     shortcut: "/esper/favicon_esper.png",
+  },
+  openGraph: {
+    title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
+    description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+    url: "https://ssdssc.com/esper",
+    siteName: "ESPER Awards",
+    images: [
+      {
+        url: "/esper/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "ESPER Awards '27",
+      },
+    ],
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
+    description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+    images: ["/esper/og-image.png"],
   },
 };
 

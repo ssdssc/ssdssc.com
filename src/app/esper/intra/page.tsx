@@ -3,6 +3,18 @@ import SubpageLayout from "@/components/esper/SubpageLayout";
 export const metadata = {
   title: "Intra School Awards - ESPER '27",
   description: "Celebrating scientific curiosity, invention, and creative talent within D.S. Senanayake College.",
+  openGraph: {
+    title: "Intra School Awards - ESPER '27",
+    description: "Celebrating scientific curiosity, invention, and creative talent within D.S. Senanayake College.",
+    url: "https://ssdssc.com/esper/intra",
+    images: [{ url: "https://ssdssc.com/esper/og-image.png", width: 1200, height: 630, alt: "ESPER Awards '27 - Intra School Awards" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Intra School Awards - ESPER '27",
+    description: "Celebrating scientific curiosity, invention, and creative talent within D.S. Senanayake College.",
+    images: ["https://ssdssc.com/esper/og-image.png"],
+  },
 };
 
 const intraAwards = [

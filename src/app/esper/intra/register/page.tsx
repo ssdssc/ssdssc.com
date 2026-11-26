@@ -3,6 +3,18 @@ import EsperRegisterForm from "@/components/esper/EsperRegisterForm";
 export const metadata = {
   title: "Register for Intra School Awards - ESPER '27",
   description: "Official registration portal for Intra School Awards at ESPER '27.",
+  openGraph: {
+    title: "Register for Intra School Awards - ESPER '27",
+    description: "Official registration portal for Intra School Awards at ESPER '27.",
+    url: "https://ssdssc.com/esper/intra/register",
+    images: [{ url: "https://ssdssc.com/esper/og-image.png", width: 1200, height: 630, alt: "ESPER Awards '27" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Register for Intra School Awards - ESPER '27",
+    description: "Official registration portal for Intra School Awards at ESPER '27.",
+    images: ["https://ssdssc.com/esper/og-image.png"],
+  },
 };
 
 export default function IntraSchoolRegisterPage() {

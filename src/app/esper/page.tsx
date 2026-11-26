@@ -10,6 +10,18 @@ import Footer from "@/components/common/Footer";
 export const metadata = {
   title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
   description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+  openGraph: {
+    title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
+    description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+    url: "https://ssdssc.com/esper",
+    images: [{ url: "https://ssdssc.com/esper/og-image.png", width: 1200, height: 630, alt: "ESPER Awards '27" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
+    description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
+    images: ["https://ssdssc.com/esper/og-image.png"],
+  },
 };
 
 export default function EsperHomePage() {
