@@ -7,17 +7,16 @@ interface Sponsor {
 }
 
 const sponsors: Sponsor[] = [
-  { name: "SLT Mobitel", src: "/esper/images/slt_mobitel.png", height: 38 },
-  { name: "Janindu Leelananda Physics", src: "/esper/images/janindu_leelananda_physics.png", height: 36 },
-  { name: "ESOFT", src: "/esper/images/esoft_hd.png", height: 38 },
-  { name: "Ada Derana 24", src: "/esper/images/ada_derana_24.png", height: 38 },
-  { name: "Sirasa TV", src: "/esper/images/sirasa_tv.png", height: 40 },
-  { name: "Helakuru", src: "/esper/images/helakuru.webp", height: 36 },
-  { name: "Digitized.lk", src: "/esper/images/digitized_lk.png", height: 36 },
-  { name: "Events Avenue", src: "/esper/images/events_avenue.png", height: 36 },
-  { name: "IEEE Sri Lanka Section", src: "/esper/images/ieee_sri_lanka.png", height: 48 },
-  { name: "ESPER Awards", src: "/esper/images/esper_awards.png", height: 38 },
-  { name: "ESOFT", src: "/esper/images/esoft_metro_campus.png", height: 38 },
+  { name: "CCC Events", src: "/esper/images/ccc_events.png", height: 40 },
+  { name: "Quadrangle", src: "/esper/images/quadrangle_media.png", height: 40 },
+  { name: "FT Event Production", src: "/esper/images/ft_event_production.png", height: 40 },
+  { name: "Janindu Leelananda", src: "/esper/images/janindu_leelananda_w.png", height: 40 },
+  { name: "TV Derana", src: "/esper/images/tv_derana_sponsor.jpg", height: 40 },
+  { name: "W.P.S", src: "/esper/images/wps_1989.jpeg", height: 40 },
+  { name: "EFL", src: "/esper/images/efl_sponsor.png", height: 40 },
+  { name: "On Point Chemistry", src: "/esper/images/on_point_chemistry.jpeg", height: 40 },
+  { name: "Althia", src: "/esper/images/althia_sponsor.png", height: 40 },
+  { name: "AIBS", src: "/esper/images/1Asset White.png", height: 40 },
 ];
 
 export default function SponsorMarquee() {

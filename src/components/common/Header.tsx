@@ -92,7 +92,7 @@ export default function Header() {
 
       {/* Mobile Dropdown Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden w-full bg-[#080808]/98 backdrop-blur-[24px] border-t border-[#ffd57e]/12 border-b border-[#ffd57e]/25 flex flex-col px-6 py-5 gap-3.5 box-border">
+        <div className="md:hidden w-full flex flex-col px-6 pb-5 pt-2 gap-3 box-border">
           {navLinks.map((link) => {
             const isActive = pathname === link.href || pathname?.startsWith(link.href + "/");
             return (
@@ -100,10 +100,15 @@ export default function Header() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`font-['Nebula',sans-serif] text-[13px] tracking-[0.1em] uppercase py-2.5 border-b border-white/[0.06] transition-colors duration-200 ${isActive ? "text-[#ffd57e]" : "text-white/80 hover:text-[#ffd57e]"
+                className={`font-['Nebula',sans-serif] text-[13px] tracking-[0.08em] uppercase py-2 relative w-fit transition-all duration-200 ${isActive
+                    ? "text-[#ffd57e] drop-shadow-[0_0_14px_rgba(255,213,126,0.5)]"
+                    : "text-white/75 hover:text-white hover:drop-shadow-[0_0_10px_rgba(255,255,255,0.6)]"
                   }`}
               >
                 {link.label}
+                {isActive && (
+                  <span className="absolute bottom-0 left-0 w-full h-[2px] bg-gradient-to-r from-[#ffd57e]/20 via-[#ffd57e] to-[#ffd57e]/20 rounded-full" />
+                )}
               </Link>
             );
           })}
