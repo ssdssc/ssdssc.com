@@ -7,17 +7,16 @@ interface Sponsor {
 }
 
 const sponsors: Sponsor[] = [
-  { name: "Derana 24", src: "/esper/images/twwqyxotlhdxabp7dwhjedkyhae.png", height: 38 },
-  { name: "TV Derana", src: "/esper/images/tv_derana.png", height: 36 },
-  { name: "Ada Derana", src: "/esper/images/4zpxpjv88gcfrhqebf2a5hxevw.png", height: 38 },
-  { name: "FM Derana", src: "/esper/images/fm_derana.png", height: 38 },
-  { name: "Sirasa TV", src: "/esper/images/mdpsq2xil2s5agl02n5lk2em.png", height: 40 },
-  { name: "Helakuru", src: "/esper/images/gtmjsu8rsz7nqupbgqvlwlefw.webp", height: 36 },
+  { name: "SLT Mobitel", src: "/esper/images/slt_mobitel.png", height: 38 },
+  { name: "Janindu Leelananda Physics", src: "/esper/images/janindu_leelananda_physics.png", height: 36 },
+  { name: "ESOFT", src: "/esper/images/esoft_hd.png", height: 38 },
+  { name: "Ada Derana 24", src: "/esper/images/ada_derana_24.png", height: 38 },
+  { name: "Sirasa TV", src: "/esper/images/sirasa_tv.png", height: 40 },
+  { name: "Helakuru", src: "/esper/images/helakuru.webp", height: 36 },
   { name: "Digitized.lk", src: "/esper/images/digitized_lk.png", height: 36 },
-  { name: "IEEE Sri Lanka Section", src: "/esper/images/ieee_sri_lanka.png", height: 36 },
-  { name: "Events Avenue", src: "/esper/images/5dvidyczitj8ceqx69gnqzwki4.png", height: 48 },
-  { name: "SLT Mobitel", src: "/esper/images/1axaeepaiboo6au7fywunhesdak.png", height: 38 },
-  { name: "Janindu Leelananda", src: "/esper/images/jjgqmnck9dnrlm4aktoerjvkp9a.png", height: 38 },
+  { name: "Events Avenue", src: "/esper/images/events_avenue.png", height: 36 },
+  { name: "IEEE Sri Lanka Section", src: "/esper/images/ieee_sri_lanka.png", height: 48 },
+  { name: "ESPER Awards", src: "/esper/images/esper_awards.png", height: 38 },
   { name: "ESOFT", src: "/esper/images/esoft_metro_campus.png", height: 38 },
 ];
 
@@ -27,12 +26,8 @@ export default function SponsorMarquee() {
 
   return (
     <div className="w-full max-w-[1440px] mx-auto py-3 z-10 overflow-hidden relative [mask-image:linear-gradient(to_right,transparent_0%,black_18%,black_82%,transparent_100%)]">
-      {/* Deep black fader overlays on sides */}
-      <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-28 sm:w-44 md:w-64 lg:w-80 bg-gradient-to-r from-[#070707] via-[#070707]/90 to-transparent z-20" />
-      <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-28 sm:w-44 md:w-64 lg:w-80 bg-gradient-to-l from-[#070707] via-[#070707]/90 to-transparent z-20" />
-
-      {/* Infinite sliding track - generously spaced so no logo is ever seen twice in the same view */}
-      <div className="animate-sponsors-scroll flex items-center gap-20 sm:gap-28 md:gap-36 lg:gap-40 pl-10">
+      {/* Infinite sliding track - equal trailing padding keeps the -50% loop gap identical */}
+      <div className="animate-sponsors-scroll flex items-center gap-20 sm:gap-28 md:gap-36 lg:gap-40 pr-20 sm:pr-28 md:pr-36 lg:pr-40">
         {marqueeList.map((item, idx) => (
           <div
             key={idx}
