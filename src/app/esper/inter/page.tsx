@@ -7,13 +7,13 @@ export const metadata = {
     title: "Inter School Awards - ESPER '27",
     description: "Honouring the finest school science innovators, researchers, and creators across Sri Lanka.",
     url: "https://ssdssc.com/esper/inter",
-    images: [{ url: "https://ssdssc.com/esper/og-image.png", width: 1200, height: 630, alt: "ESPER Awards '27 - Inter School Awards" }],
+    images: [{ url: "https://ssdssc.com/esper/og-image.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "ESPER Awards '27 - Inter School Awards" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Inter School Awards - ESPER '27",
     description: "Honouring the finest school science innovators, researchers, and creators across Sri Lanka.",
-    images: ["https://ssdssc.com/esper/og-image.png"],
+    images: ["https://ssdssc.com/esper/og-image.jpg"],
   },
 };
 

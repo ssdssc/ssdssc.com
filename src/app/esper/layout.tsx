@@ -17,9 +17,10 @@ export const metadata: Metadata = {
     siteName: "ESPER Awards",
     images: [
       {
-        url: "/esper/og-image.png",
+        url: "https://ssdssc.com/esper/og-image.jpg",
         width: 1200,
         height: 630,
+        type: "image/jpeg",
         alt: "ESPER Awards '27",
       },
     ],
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "ESPER Awards '27 - Sri Lanka's Premier Science Day",
     description: "The Pinnacle of School Science Excellence organized by the Science Society of D.S. Senanayake College.",
-    images: ["/esper/og-image.png"],
+    images: ["https://ssdssc.com/esper/og-image.jpg"],
   },
 };
 
