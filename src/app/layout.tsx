@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import "lenis/dist/lenis.css";
 import SmoothScroll from "@/components/common/SmoothScroll";
@@ -52,6 +54,8 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#070707] text-white antialiased">
         <SmoothScroll />
         {children}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
