@@ -1,7 +1,9 @@
+import crypto from "crypto";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Deployment Paused",
@@ -11,9 +13,21 @@ export const metadata: Metadata = {
   },
 };
 
+function generateVercelStyleId(): string {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const prefixBytes = crypto.randomBytes(5);
+  let shortCode = "";
+  for (let i = 0; i < 5; i++) {
+    shortCode += chars[prefixBytes[i] % chars.length];
+  }
+  const timestamp = Date.now();
+  const hexSuffix = crypto.randomBytes(6).toString("hex");
+  return `sin1::${shortCode}-${timestamp}-${hexSuffix}`;
+}
+
 export default async function PausedPage() {
-  const hdrs = await headers();
-  const vercelId = hdrs.get("x-vercel-id") || "sin1::9fvxx-1795864052357-1478960815f1";
+  await headers();
+  const rayId = generateVercelStyleId();
 
   return (
     <div className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen select-text items-center justify-center overflow-hidden bg-black text-[#eeeeee] selection:bg-[#79ffe1] selection:text-black">
@@ -31,7 +45,7 @@ export default async function PausedPage() {
             'Consolas, ui-monospace, SFMono-Regular, Menlo, Monaco, "Courier New", monospace',
         }}
       >
-        {vercelId}
+        {rayId}
       </span>
     </div>
   );
