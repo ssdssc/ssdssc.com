@@ -1,0 +1,6 @@
+# Treat static/exported third-party assets as vendored so GitHub Linguist
+# accurately measures active TypeScript/Next.js application source code.
+public/** linguist-vendored
+src/content/** linguist-vendored
+src/pages/evo/** linguist-vendored
+Esper*Sponsors/** linguist-vendored
