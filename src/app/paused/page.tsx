@@ -17,17 +17,17 @@ export default async function PausedPage() {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen select-none items-center justify-center overflow-hidden bg-black text-white"
+      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen select-text items-center justify-center overflow-hidden bg-black text-white selection:bg-[#79ffe1] selection:text-black"
       style={{
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif',
       }}
     >
-      <p className="px-4 text-center text-[17px] sm:text-[18px] font-normal tracking-normal text-[#ededed]">
+      <p className="px-4 text-center text-[20px] sm:text-[22px] font-normal tracking-normal text-[#ededed] selection:bg-[#79ffe1] selection:text-black">
         This deployment is temporarily paused
       </p>
 
-      <span className="fixed bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-[#737373]">
+      <span className="fixed bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-[#737373] selection:bg-[#79ffe1] selection:text-black">
         {vercelId}
       </span>
     </div>
