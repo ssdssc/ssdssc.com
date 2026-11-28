@@ -23,11 +23,11 @@ export default async function PausedPage() {
           '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif',
       }}
     >
-      <p className="px-4 text-center text-[14px] font-normal tracking-normal text-[#ededed]">
+      <p className="px-4 text-center text-[17px] sm:text-[18px] font-normal tracking-normal text-[#ededed]">
         This deployment is temporarily paused
       </p>
 
-      <span className="fixed bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[11px] text-[#737373]">
+      <span className="fixed bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-[#737373]">
         {vercelId}
       </span>
     </div>
