@@ -15,7 +15,7 @@ export default function VenueSection() {
           className="flex-1 flex flex-col items-center text-center gap-6"
         >
           <h2 className="font-['Constantine',serif] text-3xl sm:text-4xl md:text-5xl lg:text-[50px] text-white tracking-[0.02em] font-normal leading-[1.18] uppercase">
-            <span>IT EMBARKED AT</span>
+            <span>IT WILL EMBARK AT</span>
             <br />
             <span>MONARCH IMPERIAL</span>
           </h2>
@@ -36,7 +36,7 @@ export default function VenueSection() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/esper/images/1oyuc5saklw3j5zga7udk3wnzai.png"
+            src="/esper/esper des.jpeg"
             alt="Monarch Imperial Venue - Esper '26"
             className="w-full h-auto object-cover block"
             loading="lazy"

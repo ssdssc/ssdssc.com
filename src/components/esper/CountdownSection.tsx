@@ -1,13 +1,43 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 
+const TARGET_DATE = new Date("2027-01-26T00:00:00+05:30");
+
+function getTimeLeft(target: Date) {
+  const diff = target.getTime() - Date.now();
+  if (diff <= 0) return { days: 0, hours: 0, mins: 0, secs: 0 };
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    mins: Math.floor((diff / (1000 * 60)) % 60),
+    secs: Math.floor((diff / 1000) % 60),
+  };
+}
+
 export default function CountdownSection() {
+  const [timeLeft, setTimeLeft] = useState<{
+    days: number;
+    hours: number;
+    mins: number;
+    secs: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const update = () => setTimeLeft(getTimeLeft(TARGET_DATE));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
   const counterBlocks = [
-    { label: "DAYS",  value: "--" },
-    { label: "HOURS", value: "--" },
-    { label: "MINS",  value: "--" },
-    { label: "SECS",  value: "--" },
+    { label: "DAYS", value: timeLeft ? pad(timeLeft.days) : "--" },
+    { label: "HOURS", value: timeLeft ? pad(timeLeft.hours) : "--" },
+    { label: "MINS", value: timeLeft ? pad(timeLeft.mins) : "--" },
+    { label: "SECS", value: timeLeft ? pad(timeLeft.secs) : "--" },
   ];
 
   return (
