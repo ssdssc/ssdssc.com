@@ -1946,7 +1946,7 @@
     var curYear = new Date().getFullYear();
     // Target left author container
     document.querySelectorAll(".framer-15pyp2k, [data-framer-name='Author']").forEach(function(el) {
-      el.innerHTML = '<span style="color: #888888;">Created by</span> <span style="color: #ffffff; font-weight: 500;">Team Ocular</span><span style="color: #888888;">, Re-Designed by</span> <a href="https://frametoque.com" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 500; text-decoration: underline; text-underline-offset: 3px;">Frametoque Digital</a>';
+      el.innerHTML = '<span style="color: #888888;">Created by</span> <a href="https://deera.cc/" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 500; text-decoration: underline; text-underline-offset: 3px;">Deera</a><span style="color: #888888;">, Re-Designed by</span> <a href="https://frametoque.com" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 500; text-decoration: underline; text-underline-offset: 3px;">Frametoque Digital</a>';
     });
 
     // Target right copyright container
