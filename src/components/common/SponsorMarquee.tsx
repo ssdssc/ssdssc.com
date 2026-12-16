@@ -17,6 +17,9 @@ const sponsors: Sponsor[] = [
   { name: "On Point Chemistry", src: "/esper/images/on_point_chemistry.jpeg", height: 40 },
   { name: "Althia", src: "/esper/images/althia_sponsor.png", height: 40 },
   { name: "AIBS", src: "/esper/images/1Asset White.png", height: 40 },
+  { name: "IIT", src: "/esper/images/Phase 1 - Tier 3.png", height: 40 },
+  { name: "SLT-MOBITEL", src: "/esper/images/SLTMOBITEL - Gold Sponsor PNG.png", height: 40 },
+  { name: "TV Supreme", src: "/esper/images/TV Supreme logo with background final.png", height: 40 },
 ];
 
 export default function SponsorMarquee() {

@@ -50,6 +50,7 @@ export default function DeranaSection() {
           ref={videoRef}
           src="/esper/images/u8envoaruzs1o3fwmebitz5gdu.mp4"
           poster="/esper/images/rn7xmdm9kyhctv4im7cq2ylj0.png"
+          preload="none"
           playsInline
           controls={isPlaying}
           onPlay={() => setIsPlaying(true)}

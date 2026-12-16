@@ -95,11 +95,11 @@ export default function AwardsSection() {
       {/* Constrained Carousel Container - Prevents touching outer page edges */}
       <div className="max-w-[1400px] mx-auto px-4 sm:px-8 md:px-12 relative">
         {/* Deep Black Fades on Left and Right Sides */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-24 sm:w-36 md:w-48 bg-gradient-to-r from-[#070707] via-[#070707]/90 to-transparent z-20" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-24 sm:w-36 md:w-48 bg-gradient-to-l from-[#070707] via-[#070707]/90 to-transparent z-20" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-28 sm:w-40 md:w-52 bg-gradient-to-r from-[#070707] via-[#070707] to-transparent z-20" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-28 sm:w-40 md:w-52 bg-gradient-to-l from-[#070707] via-[#070707] to-transparent z-20" />
 
         {/* Infinite Sliding Marquee Viewport */}
-        <div className="w-full overflow-hidden relative py-4 [mask-image:linear-gradient(to_right,transparent_0%,black_16%,black_84%,transparent_100%)]">
+        <div className="w-full overflow-hidden relative py-4 [mask-image:linear-gradient(to_right,transparent_0%,transparent_6%,black_18%,black_82%,transparent_94%,transparent_100%)]">
           <div className="animate-awards-scroll flex gap-6 w-max">
             {duplicatedCards.map((card, idx) => (
               <Link
