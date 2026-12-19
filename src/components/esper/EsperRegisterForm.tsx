@@ -90,6 +90,8 @@ const initialFormFields: FormFields = {
   photoDescription: "",
 };
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB per file
+
 export default function EsperRegisterForm({
   type,
   title,
@@ -158,6 +160,7 @@ export default function EsperRegisterForm({
   const [extraMemberCount, setExtraMemberCount] = useState(2);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitLabel, setSubmitLabel] = useState("Submitting...");
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -371,85 +374,157 @@ export default function EsperRegisterForm({
     }
 
     try {
-      const data = new FormData();
-      data.append("registrationType", type);
-      data.append("awardCategory", formData.awardCategory);
-      data.append("confirmation", String(formData.confirmation));
+      const filesToUpload: Record<string, File> = {};
 
       // Contestant photo — attached for all registration types except Most Popular Science Union
       if (contestantPhoto && !(type === "inter" && formData.awardCategory === "popular-union")) {
-        data.append("contestantPhoto", contestantPhoto);
+        filesToUpload.contestantPhoto = contestantPhoto;
+      }
+      if (type === "inter" && schoolLogo) {
+        filesToUpload.schoolLogo = schoolLogo;
+      }
+      if (type === "open" && formData.awardCategory === "build-team" && buildTeamPdf) {
+        filesToUpload.buildTeamPdf = buildTeamPdf;
+      }
+      if (type === "open" && formData.awardCategory === "photographer" && photographerPhoto) {
+        filesToUpload.photographerPhoto = photographerPhoto;
       }
 
-      if (type === "popular") {
-        data.append("schoolName", formData.schoolName);
-        data.append("presidentName", formData.presidentName);
-        data.append("contactNumber", formData.contactNumber);
-        data.append("emailAddress", formData.emailAddress);
-      } else if (type === "inter") {
-        data.append("schoolName", formData.schoolName);
-        data.append("presidentName", formData.presidentName);
-        data.append("contactNumber", formData.contactNumber);
-        if (formData.awardCategory !== "popular-union") {
-          data.append("applicantName", formData.applicantName);
-          data.append("grade", formData.grade);
-          data.append("applicantPhone", formData.applicantPhone);
+      for (const [field, file] of Object.entries(filesToUpload)) {
+        if (file.size > MAX_UPLOAD_BYTES) {
+          throw new Error(
+            `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 50 MB limit for ${field}.`
+          );
         }
-        data.append("emailAddress", formData.emailAddress);
-        if (schoolLogo) data.append("schoolLogo", schoolLogo);
+      }
+
+      const payload: Record<string, unknown> = {
+        registrationType: type,
+        awardCategory: formData.awardCategory,
+        confirmation: formData.confirmation,
+      };
+
+      if (Object.keys(filesToUpload).length > 0) {
+        setSubmitLabel("Uploading files...");
+        const filesMeta: Record<string, { name: string; type: string; size: number }> = {};
+        for (const [field, file] of Object.entries(filesToUpload)) {
+          filesMeta[field] = {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+          };
+        }
+
+        const urlRes = await fetch("/api/esper/upload-urls", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            registrationType: type,
+            awardCategory: formData.awardCategory,
+            files: filesMeta,
+          }),
+        });
+        const urlResult = await urlRes.json().catch(() => ({}));
+        if (!urlRes.ok) {
+          throw new Error(urlResult.error || `Upload preparation failed (${urlRes.status})`);
+        }
+
+        const uploads = (urlResult.uploads || {}) as Record<
+          string,
+          { signedUrl: string; publicUrl: string; name: string }
+        >;
+
+        await Promise.all(
+          Object.entries(filesToUpload).map(async ([field, file]) => {
+            const target = uploads[field];
+            if (!target?.signedUrl) {
+              throw new Error(`Missing upload URL for ${file.name}.`);
+            }
+            const putRes = await fetch(target.signedUrl, {
+              method: "PUT",
+              headers: {
+                "Content-Type": file.type || "application/octet-stream",
+              },
+              body: file,
+            });
+            if (!putRes.ok) {
+              throw new Error(`Failed to upload ${file.name} (${putRes.status}).`);
+            }
+            payload[`${field}Url`] = target.publicUrl;
+            payload[`${field}Name`] = file.name;
+          })
+        );
+      }
+
+      setSubmitLabel("Submitting...");
+
+      if (type === "popular") {
+        payload.schoolName = formData.schoolName;
+        payload.presidentName = formData.presidentName;
+        payload.contactNumber = formData.contactNumber;
+        payload.emailAddress = formData.emailAddress;
+      } else if (type === "inter") {
+        payload.schoolName = formData.schoolName;
+        payload.presidentName = formData.presidentName;
+        payload.contactNumber = formData.contactNumber;
+        if (formData.awardCategory !== "popular-union") {
+          payload.applicantName = formData.applicantName;
+          payload.grade = formData.grade;
+          payload.applicantPhone = formData.applicantPhone;
+        }
+        payload.emailAddress = formData.emailAddress;
 
         if (formData.awardCategory === "article-writer") {
-          data.append("articleDocLink", formData.articleDocLink);
+          payload.articleDocLink = formData.articleDocLink;
         } else if (formData.awardCategory === "research-team") {
-          data.append("researchDriveLink", formData.researchDriveLink);
-          if (formData.member2Name) data.append("member2Name", formData.member2Name);
-          if (formData.member2Contact) data.append("member2Contact", formData.member2Contact);
-          if (formData.member3Name) data.append("member3Name", formData.member3Name);
-          if (formData.member3Contact) data.append("member3Contact", formData.member3Contact);
-          if (formData.member4Name) data.append("member4Name", formData.member4Name);
-          if (formData.member4Contact) data.append("member4Contact", formData.member4Contact);
-          if (formData.member5Name) data.append("member5Name", formData.member5Name);
-          if (formData.member5Contact) data.append("member5Contact", formData.member5Contact);
+          payload.researchDriveLink = formData.researchDriveLink;
+          if (formData.member2Name) payload.member2Name = formData.member2Name;
+          if (formData.member2Contact) payload.member2Contact = formData.member2Contact;
+          if (formData.member3Name) payload.member3Name = formData.member3Name;
+          if (formData.member3Contact) payload.member3Contact = formData.member3Contact;
+          if (formData.member4Name) payload.member4Name = formData.member4Name;
+          if (formData.member4Contact) payload.member4Contact = formData.member4Contact;
+          if (formData.member5Name) payload.member5Name = formData.member5Name;
+          if (formData.member5Contact) payload.member5Contact = formData.member5Contact;
         } else if (formData.awardCategory === "graphic-designer") {
-          data.append("designerDriveLink", formData.designerDriveLink);
+          payload.designerDriveLink = formData.designerDriveLink;
         } else if (formData.awardCategory === "edu-coder") {
-          data.append("coderGithubLink", formData.coderGithubLink);
-          data.append("coderHostedLink", formData.coderHostedLink);
-          data.append("coderYoutubeLink", formData.coderYoutubeLink);
+          payload.coderGithubLink = formData.coderGithubLink;
+          payload.coderHostedLink = formData.coderHostedLink;
+          payload.coderYoutubeLink = formData.coderYoutubeLink;
         } else if (formData.awardCategory === "young-inventor") {
-          data.append("inventorDriveLink", formData.inventorDriveLink);
+          payload.inventorDriveLink = formData.inventorDriveLink;
         }
       } else if (type === "intra") {
-        data.append("applicantName", formData.applicantName);
-        data.append("grade", formData.grade);
-        data.append("contactNumber", formData.contactNumber);
-        data.append("emailAddress", formData.emailAddress);
+        payload.applicantName = formData.applicantName;
+        payload.grade = formData.grade;
+        payload.contactNumber = formData.contactNumber;
+        payload.emailAddress = formData.emailAddress;
 
         if (formData.awardCategory === "young-inventor") {
-          data.append("inventorDriveLink", formData.inventorDriveLink);
+          payload.inventorDriveLink = formData.inventorDriveLink;
         } else if (formData.awardCategory === "article-writer") {
-          data.append("articleDocLink", formData.articleDocLink);
+          payload.articleDocLink = formData.articleDocLink;
         }
       } else if (type === "open") {
-        data.append("applicantName", formData.applicantName);
-        data.append("age", formData.age);
-        data.append("contactNumber", formData.contactNumber);
-        data.append("emailAddress", formData.emailAddress);
+        payload.applicantName = formData.applicantName;
+        payload.age = formData.age;
+        payload.contactNumber = formData.contactNumber;
+        payload.emailAddress = formData.emailAddress;
 
         if (formData.awardCategory === "build-team") {
-          data.append("buildTeamDriveLink", formData.buildTeamDriveLink);
-          if (buildTeamPdf) data.append("buildTeamPdf", buildTeamPdf);
+          payload.buildTeamDriveLink = formData.buildTeamDriveLink;
         } else if (formData.awardCategory === "short-film") {
-          data.append("shortFilmDriveLink", formData.shortFilmDriveLink);
+          payload.shortFilmDriveLink = formData.shortFilmDriveLink;
         } else if (formData.awardCategory === "photographer") {
-          if (photographerPhoto) data.append("photographerPhoto", photographerPhoto);
-          if (formData.photoDescription) data.append("photoDescription", formData.photoDescription);
+          if (formData.photoDescription) payload.photoDescription = formData.photoDescription;
         }
       }
 
       const res = await fetch("/api/esper/register", {
         method: "POST",
-        body: data,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
 
       const result = await res.json().catch(() => ({}));
@@ -667,7 +742,7 @@ export default function EsperRegisterForm({
                       <span className="file-upload-title">
                         {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
                       </span>
-                      <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended)</span>
+                      <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 50 MB)</span>
                     </div>
                     {contestantPhoto && (
                       <button
@@ -780,7 +855,7 @@ export default function EsperRegisterForm({
                             <span className="file-upload-title" id="school-logo-filename">
                               {schoolLogo ? `${schoolLogo.name} (${(schoolLogo.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload school logo"}
                             </span>
-                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended transparent PNG)</span>
+                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended transparent PNG · Max 50 MB)</span>
                           </div>
                           {schoolLogo && (
                             <button
@@ -949,7 +1024,7 @@ export default function EsperRegisterForm({
                           <span className="file-upload-title">
                             {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
                           </span>
-                          <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended)</span>
+                          <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 50 MB)</span>
                         </div>
                         {contestantPhoto && (
                           <button
@@ -1427,7 +1502,7 @@ export default function EsperRegisterForm({
                             <span className="file-upload-title" id="build-team-pdf-filename">
                               {buildTeamPdf ? `${buildTeamPdf.name} (${(buildTeamPdf.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload PDF"}
                             </span>
-                            <span className="file-upload-hint">PDF Document (Official build report)</span>
+                            <span className="file-upload-hint">PDF Document (Official build report · Max 50 MB)</span>
                           </div>
                           {buildTeamPdf && (
                             <button
@@ -1519,7 +1594,7 @@ export default function EsperRegisterForm({
                             <span className="file-upload-title" id="photographer-photo-filename">
                               {photographerPhoto ? `${photographerPhoto.name} (${(photographerPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
                             </span>
-                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended High Resolution)</span>
+                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended High Resolution · Max 50 MB)</span>
                           </div>
                           {photographerPhoto && (
                             <button
@@ -1597,7 +1672,7 @@ export default function EsperRegisterForm({
           {/* Action Section */}
           <div className="action-section">
             <button className="submit-btn" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Submitting..." : "Submit Now"}
+              {isSubmitting ? submitLabel : "Submit Now"}
             </button>
           </div>
         </form>
