@@ -313,7 +313,7 @@ export default function EsperRegisterForm({
       if (formData.awardCategory === "edu-coder") {
         if (!formData.coderGithubLink.trim()) missing.push("GitHub Repository Link");
         if (!formData.coderHostedLink.trim()) missing.push("Hosted Project Link");
-        if (!formData.coderYoutubeLink.trim()) missing.push("YouTube Video Link");
+        if (!formData.coderYoutubeLink.trim()) missing.push("Google Drive Video Link");
       }
       if (formData.awardCategory === "young-inventor" && !formData.inventorDriveLink.trim()) missing.push("Google Drive Link");
     }
@@ -355,6 +355,7 @@ export default function EsperRegisterForm({
       formData.inventorDriveLink ||
       formData.buildTeamDriveLink ||
       formData.shortFilmDriveLink ||
+      formData.coderYoutubeLink ||
       ""
     ).trim();
 
@@ -1384,20 +1385,20 @@ export default function EsperRegisterForm({
                       </div>
                     </div>
                     <div className="form-row">
-                      <label htmlFor="coder-youtube-link">YouTube Explanation Video Link</label>
+                      <label htmlFor="coder-youtube-link">Google Drive Explanation Video Link</label>
                       <div className="input-wrapper">
                         <input
                           className="form-control"
                           id="coder-youtube-link"
                           name="coderYoutubeLink"
-                          placeholder="https://www.youtube.com/watch?v=..."
+                          placeholder="https://drive.google.com/file/d/..."
                           required
                           type="url"
                           value={formData.coderYoutubeLink}
                           onChange={handleChange}
                         />
                       </div>
-                      <span className="field-subtext">Ensure the video is set to Public or Unlisted so the judges can view it.</span>
+                      <span className="field-subtext">Upload the video to Google Drive and ensure the link sharing setting is set to &ldquo;Anyone with the link can view&rdquo;.</span>
                     </div>
                   </div>
                 )}
