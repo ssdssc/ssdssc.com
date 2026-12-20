@@ -52,6 +52,9 @@ export default function HeroSection() {
 
       {/* Top Header */}
       <Header />
+      <h1 className="sr-only">
+        ESPER Awards &apos;27 - Sri Lanka&apos;s Premier School Science Awards by the Science Society of D.S. Senanayake College
+      </h1>
 
       {/* Bottom Sponsor Logos */}
       <motion.div

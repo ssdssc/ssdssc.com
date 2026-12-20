@@ -3,6 +3,7 @@ import SubpageLayout from "@/components/esper/SubpageLayout";
 export const metadata = {
   title: "Inter School Awards - ESPER '27",
   description: "Honouring the finest school science innovators, researchers, and creators across Sri Lanka.",
+  alternates: { canonical: "/esper/inter" },
   openGraph: {
     title: "Inter School Awards - ESPER '27",
     description: "Honouring the finest school science innovators, researchers, and creators across Sri Lanka.",

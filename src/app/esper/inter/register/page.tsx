@@ -3,6 +3,7 @@ import EsperRegisterForm from "@/components/esper/EsperRegisterForm";
 export const metadata = {
   title: "Register for Inter School Awards - ESPER '27",
   description: "Official registration portal for Inter School Awards at ESPER '27.",
+  alternates: { canonical: "/esper/inter/register" },
   openGraph: {
     title: "Register for Inter School Awards - ESPER '27",
     description: "Official registration portal for Inter School Awards at ESPER '27.",

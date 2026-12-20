@@ -37,7 +37,7 @@ export default function VenueSection() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/esper/esper des.jpeg"
-            alt="Monarch Imperial Venue - Esper '26"
+            alt="Monarch Imperial - venue of ESPER Awards '27"
             className="w-full h-auto object-cover block"
             loading="lazy"
           />
