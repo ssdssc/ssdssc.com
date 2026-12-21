@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { checkGoogleLink } from "@/lib/verifyGoogleLink";
+import { isEsperRegistrationClosed } from "@/lib/esperRegistration";
+import { checkInvite, INVITE_ERROR_MESSAGES } from "@/lib/esperInvite";
 
 const CATEGORY_LABELS: Record<string, string> = {
   // Inter Awards
@@ -118,6 +120,33 @@ export async function POST(request: Request) {
     const contactRaw = str(data.contactNumber || data.applicantPhone);
     const email = str(data.emailAddress);
     const category = str(data.awardCategory);
+
+    // Reject submissions for closed portals before any validation, uploads or database work
+    const requestedType = str(data.registrationType);
+    const requestedKind =
+      requestedType ||
+      (["young-inventor", "article-writer"].includes(category)
+        ? "intra"
+        : ["build-team", "short-film", "photographer"].includes(category)
+          ? "open"
+          : "inter");
+    if (isEsperRegistrationClosed(requestedKind)) {
+      // A one-time special link lets a single late entry through while the portal is closed
+      const inviteKind = requestedKind === "popular" ? "inter" : requestedKind;
+      const invite = await checkInvite(supabase, data.inviteToken, inviteKind);
+      const wrongCategory = invite.ok && invite.payload.c && invite.payload.c !== category;
+      if (!invite.ok || wrongCategory) {
+        return NextResponse.json(
+          {
+            error: wrongCategory
+              ? "This special submission link is for a different award category."
+              : INVITE_ERROR_MESSAGES[invite.ok ? "missing" : invite.reason],
+          },
+          { status: 403 }
+        );
+      }
+      data.lateSubmission = "Yes (special link)";
+    }
     const confirmed = data.confirmation === true || str(data.confirmation) === "true" || str(data.confirmation) === "on";
 
     if (!email || !contactRaw || !category) {

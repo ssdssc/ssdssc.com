@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion, type Variants } from "framer-motion";
 import Header from "@/components/common/Header";
 import Footer from "@/components/common/Footer";
+import { isEsperRegistrationClosed, registrationTypeFromHref } from "@/lib/esperRegistration";
 
 export interface AwardItem {
   title: string;
@@ -54,6 +55,16 @@ export default function SubpageLayout({
   rulesPdfUrl,
   awards,
 }: SubpageLayoutProps) {
+  const registrationClosed = isEsperRegistrationClosed(registrationTypeFromHref(registerUrl));
+  const closedPill = (
+    <span
+      aria-disabled="true"
+      className="inline-flex items-center justify-center font-['Nebula',sans-serif] text-[13px] tracking-[0.08em] uppercase text-white/60 font-semibold px-8 py-3.5 rounded-full border border-white/15 bg-white/[0.04] cursor-not-allowed select-none"
+    >
+      Registrations Closed
+    </span>
+  );
+
   return (
     <div className="min-h-screen bg-[#070707] text-white flex flex-col selection:bg-[#ffd57e]/30 selection:text-[#ffd57e]">
       {/* Subheader Banner: Video Background + Navigation Only */}
@@ -97,6 +108,9 @@ export default function SubpageLayout({
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 mt-2">
+            {registrationClosed ? (
+              closedPill
+            ) : (
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
               <Link
                 href={registerUrl}
@@ -105,6 +119,7 @@ export default function SubpageLayout({
                 Register Now
               </Link>
             </motion.div>
+            )}
 
             {rulesPdfUrl && (
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
@@ -134,17 +149,27 @@ export default function SubpageLayout({
           {awards.map((award, idx) => (
             <motion.div key={idx} variants={cardVariants}>
               <Link
-                href={award.registerUrl}
-                className="group flex flex-col w-full no-underline text-inherit cursor-pointer transition-transform duration-300 hover:-translate-y-2 block"
+                href={registrationClosed ? "#" : award.registerUrl}
+                aria-disabled={registrationClosed || undefined}
+                tabIndex={registrationClosed ? -1 : undefined}
+                onClick={registrationClosed ? (e) => e.preventDefault() : undefined}
+                className={`group flex flex-col w-full no-underline text-inherit block transition-transform duration-300 ${registrationClosed ? "cursor-default" : "cursor-pointer hover:-translate-y-2"}`}
               >
                 <div className="w-full aspect-[4/5] rounded-[28px] sm:rounded-[32px] relative overflow-hidden bg-black transition-shadow duration-300 group-hover:shadow-[0_16px_36px_rgba(0,0,0,0.7),0_8px_25px_rgba(255,213,126,0.11)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={award.image}
                     alt={award.title}
-                    className="w-full h-full object-cover object-center block"
+                    className={`w-full h-full object-cover object-center block ${registrationClosed ? "blur-[6px] scale-105 brightness-[0.6]" : ""}`}
                     loading="lazy"
                   />
+                  {registrationClosed && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 px-6 text-center">
+                      <span className="font-['Constantine',serif] text-2xl leading-tight tracking-[0.04em] text-white uppercase">
+                        Registrations Closed
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-3 text-center flex flex-col items-center">
@@ -172,11 +197,16 @@ export default function SubpageLayout({
             REGISTRATION PORTAL
           </span>
           <h2 className="font-['Constantine',serif] text-3xl md:text-4xl text-white font-normal">
-            Ready to Nominate?
+            {registrationClosed ? "Registrations Are Closed" : "Ready to Nominate?"}
           </h2>
           <p className="font-['Plus_Jakarta_Sans',sans-serif] text-white/70 max-w-lg">
-            Submit your entry through our registration portal before the deadline.
+            {registrationClosed
+              ? "The registration period has ended. Thank you to everyone who submitted an entry."
+              : "Submit your entry through our registration portal before the deadline."}
           </p>
+          {registrationClosed ? (
+            <div className="mt-2">{closedPill}</div>
+          ) : (
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
             <Link
               href={registerUrl}
@@ -185,6 +215,7 @@ export default function SubpageLayout({
               Register Now
             </Link>
           </motion.div>
+          )}
         </motion.div>
       </section>
 

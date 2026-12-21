@@ -10,7 +10,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "esper:invite": "node scripts/esper-invite.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

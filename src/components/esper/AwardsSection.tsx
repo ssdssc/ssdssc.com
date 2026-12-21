@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isEsperRegistrationClosed, registrationTypeFromHref } from "@/lib/esperRegistration";
 import { motion } from "framer-motion";
 
 interface AwardCard {
@@ -101,10 +102,13 @@ export default function AwardsSection() {
         {/* Infinite Sliding Marquee Viewport */}
         <div className="w-full overflow-hidden relative py-4 [mask-image:linear-gradient(to_right,transparent_0%,transparent_6%,black_18%,black_82%,transparent_94%,transparent_100%)]">
           <div className="animate-awards-scroll flex gap-6 w-max">
-            {duplicatedCards.map((card, idx) => (
+            {duplicatedCards.map((card, idx) => {
+              const regType = registrationTypeFromHref(card.href);
+              const closed = isEsperRegistrationClosed(regType);
+              return (
               <Link
                 key={idx}
-                href={card.href}
+                href={closed && regType ? `/esper/${regType}` : card.href}
                 className="group flex flex-col w-[272px] min-w-[272px] flex-shrink-0 no-underline text-inherit cursor-pointer transition-transform duration-300 hover:-translate-y-2"
               >
                 {/* Image Card Wrap */}
@@ -113,9 +117,16 @@ export default function AwardsSection() {
                   <img
                     src={card.image}
                     alt={card.title}
-                    className="w-full h-full object-cover object-center block"
+                    className={`w-full h-full object-cover object-center block ${closed ? "blur-[6px] scale-105 brightness-[0.6]" : ""}`}
                     loading="lazy"
                   />
+                  {closed && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 px-6 text-center">
+                      <span className="font-['Constantine',serif] text-2xl leading-tight tracking-[0.04em] text-white uppercase">
+                        Registrations Closed
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Title & Category Subtext */}
@@ -128,7 +139,8 @@ export default function AwardsSection() {
                   </p>
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Header from "@/components/common/Header";
 import Footer from "@/components/common/Footer";
+import { isEsperRegistrationClosed } from "@/lib/esperRegistration";
 
 export type RegistrationType = "inter" | "intra" | "open" | "popular";
 
@@ -118,6 +119,45 @@ export default function EsperRegisterForm({
       }
     }
   }, []);
+
+  // One-time special submission link (?invite=...) that works while the portal is closed
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<"none" | "checking" | "valid" | "invalid" | "submitted">("none");
+  const [inviteMessage, setInviteMessage] = useState<string>("");
+  const [inviteCategory, setInviteCategory] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const token = new URLSearchParams(window.location.search).get("invite");
+    if (!token) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInviteToken(token);
+    setInviteStatus("checking");
+    fetch(`/api/esper/invite?type=${encodeURIComponent(type)}&token=${encodeURIComponent(token)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((result) => {
+        if (cancelled) return;
+        if (result?.valid) {
+          setInviteStatus("valid");
+          if (result.category) {
+            setInviteCategory(result.category);
+            setFormData((prev) => ({ ...prev, awardCategory: result.category }));
+          }
+        } else {
+          setInviteStatus("invalid");
+          setInviteMessage(result?.message || "This special submission link is not valid.");
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setInviteStatus("invalid");
+        setInviteMessage("Could not check this special submission link. Please try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [type]);
 
   // File uploads
   const [schoolLogo, setSchoolLogo] = useState<File | null>(null);
@@ -404,6 +444,7 @@ export default function EsperRegisterForm({
         awardCategory: formData.awardCategory,
         confirmation: formData.confirmation,
       };
+      if (inviteToken && inviteStatus === "valid") payload.inviteToken = inviteToken;
 
       if (Object.keys(filesToUpload).length > 0) {
         setSubmitLabel("Uploading files...");
@@ -423,6 +464,7 @@ export default function EsperRegisterForm({
             registrationType: type,
             awardCategory: formData.awardCategory,
             files: filesMeta,
+            ...(inviteToken && inviteStatus === "valid" ? { inviteToken } : {}),
           }),
         });
         const urlResult = await urlRes.json().catch(() => ({}));
@@ -538,6 +580,7 @@ export default function EsperRegisterForm({
         type: "success",
         text: "Registration submitted successfully!",
       });
+      if (inviteStatus === "valid") setInviteStatus("submitted");
 
       // Reset form
       setFormData({
@@ -569,6 +612,8 @@ export default function EsperRegisterForm({
   };
 
   const isPopular = type === "popular";
+  const portalClosed = isEsperRegistrationClosed(type);
+  const isClosed = portalClosed && inviteStatus !== "valid";
 
   return (
     <div className="min-h-screen bg-[#070707] text-white flex flex-col selection:bg-[#ffd57e]/30 selection:text-[#ffd57e]">
@@ -607,6 +652,47 @@ export default function EsperRegisterForm({
 
       {/* Main Registration Form Body */}
       <main className="page-container" style={{ marginTop: "10px" }}>
+        {isClosed ? (
+          <section
+            role="status"
+            className="w-full max-w-[640px] mx-auto mb-10 p-8 md:p-12 rounded-3xl bg-gradient-to-b from-[#141414] to-[#0a0a0a] border border-[#ffd57e]/25 text-center flex flex-col items-center gap-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)]"
+          >
+            <span className="font-['Nebula',sans-serif] text-[12px] tracking-[0.2em] uppercase text-[#ffd57e]">
+              {inviteStatus === "submitted" ? "Submission Received" : "Registrations Closed"}
+            </span>
+            <h2 className="font-['Constantine',serif] text-3xl md:text-4xl text-white font-normal m-0">
+              {inviteStatus === "checking"
+                ? "Checking Your Link..."
+                : inviteStatus === "submitted"
+                  ? "Thank You!"
+                  : "Submissions Are Now Closed"}
+            </h2>
+            <p className="font-['Plus_Jakarta_Sans',sans-serif] text-white/70 max-w-md leading-relaxed m-0">
+              {inviteStatus === "checking"
+                ? "Please wait while we verify your special submission link."
+                : inviteStatus === "submitted"
+                  ? `Your late submission for the ${title} has been received. This special link has now been used and cannot be used again.`
+                  : inviteStatus === "invalid"
+                    ? `${inviteMessage} The registration period for the ${title} has ended.`
+                    : `Thank you to every school and student who registered for the ${title}. The registration period has ended, and new submissions are no longer being accepted.`}
+            </p>
+            <a
+              href="/esper"
+              className="inline-flex items-center justify-center font-['Nebula',sans-serif] text-[13px] tracking-[0.08em] uppercase text-black font-semibold px-8 py-3.5 rounded-full bg-gradient-to-b from-[#ffd885] via-[#d49326] to-[#a66e0a] shadow-[inset_0px_1px_5px_rgba(0,0,0,0.25),0_4px_16px_rgba(212,147,38,0.4)] hover:brightness-110 transition-all duration-200 mt-2 no-underline"
+            >
+              Back to ESPER &apos;27
+            </a>
+          </section>
+        ) : (
+        <>
+        {portalClosed && inviteStatus === "valid" && (
+          <div
+            role="note"
+            className="w-full max-w-[1040px] mx-auto mb-6 px-5 py-4 rounded-2xl border border-[#ffd57e]/40 bg-[#ffd57e]/[0.07] text-center font-['Plus_Jakarta_Sans',sans-serif] text-sm text-white/85"
+          >
+            <strong className="text-[#ffd57e]">Special late submission link.</strong> Registrations are closed, but this link lets you submit one entry. It can only be used once.
+          </div>
+        )}
         {statusMessage && (
           <div
             id="form-message"
@@ -649,6 +735,7 @@ export default function EsperRegisterForm({
                     required
                     value={formData.awardCategory}
                     onChange={handleCategoryChange}
+                    disabled={!!inviteCategory}
                   >
                     <option disabled value="">Select an award category...</option>
                     <option value="quiz-team">Most Popular School Science Quiz Team</option>
@@ -1075,6 +1162,7 @@ export default function EsperRegisterForm({
                       required
                       value={formData.awardCategory}
                       onChange={handleCategoryChange}
+                      disabled={!!inviteCategory}
                     >
                       <option disabled value="">Select an award category...</option>
                       {type === "inter" && (
@@ -1677,6 +1765,8 @@ export default function EsperRegisterForm({
             </button>
           </div>
         </form>
+        </>
+        )}
 
         {/* Helpline */}
         <div className="helpline">

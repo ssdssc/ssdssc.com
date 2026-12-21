@@ -3,8 +3,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { isEsperRegistrationClosed } from "@/lib/esperRegistration";
 
 export default function PopularBannerSection() {
+  // The banner artwork says "Registrations Are Now Open", so hide it once Inter School registrations close.
+  if (isEsperRegistrationClosed("inter")) return null;
+
   return (
     <section className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 md:px-8 pt-2 md:pt-4 pb-12 md:pb-16 relative z-10 box-border">
       <motion.div

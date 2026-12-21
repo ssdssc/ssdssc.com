@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { isEsperRegistrationClosed } from "@/lib/esperRegistration";
+import { checkInvite, INVITE_ERROR_MESSAGES } from "@/lib/esperInvite";
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB Supabase Storage limit
 const BUCKET_NAME = "esper-uploads";
@@ -68,6 +70,22 @@ export async function POST(request: Request) {
   const isOpen =
     registrationType === "open" ||
     (!registrationType && ["build-team", "short-film", "photographer"].includes(category));
+
+  const uploadKind = isIntra ? "intra" : isOpen ? "open" : "inter";
+  if (isEsperRegistrationClosed(uploadKind)) {
+    const invite = await checkInvite(createClient(supabaseUrl, supabaseKey), payload.inviteToken, uploadKind);
+    const wrongCategory = invite.ok && invite.payload.c && invite.payload.c !== category;
+    if (!invite.ok || wrongCategory) {
+      return NextResponse.json(
+        {
+          error: wrongCategory
+            ? "This special submission link is for a different award category."
+            : INVITE_ERROR_MESSAGES[invite.ok ? "missing" : invite.reason],
+        },
+        { status: 403 }
+      );
+    }
+  }
 
   let targetTable = "esper_inter_registrations";
   if (isIntra) {
