@@ -1,0 +1,67 @@
+/** What gets posted in the channel, and the careful one-by-one posting of the school polls. */
+export const MAX_OPTIONS = 12; // WhatsApp's own limit for one poll
+
+/** Voters can choose one option only. */
+export const pollMessage = (question, options) => ({ poll: { name: question, values: options, selectableCount: 1 } });
+
+/** Splits the schools, in name order, into as few and as equal polls as possible. */
+export function planPolls(names) {
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  if (sorted.length < 2) throw new Error("Add at least two unions first");
+  if (new Set(sorted.map((n) => n.toLowerCase())).size < sorted.length) throw new Error("Two unions have the same name");
+  const long = sorted.find((n) => n.length > 100);
+  if (long) throw new Error(`This name is too long for a poll: ${long}`);
+  const count = Math.ceil(sorted.length / MAX_OPTIONS);
+  const polls = [];
+  for (let i = 0, start = 0; i < count; i++) {
+    const size = Math.ceil((sorted.length - start) / (count - i));
+    const part = count > 1 ? ` (poll ${i + 1} of ${count})` : "";
+    polls.push({ question: `Most Popular Science Union of the Year${part}. Choose 1 school.`, options: sorted.slice(start, start + size) });
+    start += size;
+  }
+  return polls;
+}
+
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * Posts the school polls and links every union to its option. Polls already in
+ * the channel are linked instead of posted again, so it is safe to run again
+ * after an error. Stops at the first problem.
+ */
+export async function postUnionPolls({ db, send, sync, onProgress = () => {}, gapMs = () => 20_000 + Math.random() * 20_000, settleMs = 3000 }) {
+  const unions = db.listUnions().filter((u) => !u.hidden);
+  const plan = planPolls(unions.map((u) => u.name));
+  const find = (p) => db.listPolls().find((x) => x.question === p.question && x.options.length === p.options.length
+    && x.options.every((o, i) => o.name === p.options[i]));
+  const link = (p) => {
+    const poll = find(p);
+    if (!poll) return false;
+    for (const u of unions) {
+      if (p.options.includes(u.name)) db.updateUnion(u.id, { wa_server_id: poll.server_id, wa_option: u.name, wa_votes: null });
+    }
+    db.applyPollVotes();
+    return true;
+  };
+
+  await sync(); // must succeed: without the current list we could post duplicates
+  const planned = new Set(plan.map((p) => find(p)?.server_id).filter(Boolean));
+  if (unions.some((u) => u.wa_server_id && !planned.has(u.wa_server_id))) {
+    throw new Error("Some unions are already linked to other polls, and the list of schools has changed. Set them to Not linked, or make a new channel, before posting new polls.");
+  }
+  const todo = plan.filter((p) => !link(p));
+  for (const [i, p] of todo.entries()) {
+    onProgress(i, todo.length);
+    if (i > 0) await sleep(gapMs()); // slow on purpose: bursts look like spam
+    await send(pollMessage(p.question, p.options));
+    let linked = false;
+    for (let attempt = 0; attempt < 3 && !linked; attempt++) {
+      await sleep(settleMs);
+      await sync();
+      linked = link(p);
+    }
+    if (!linked) throw new Error("A poll was posted but cannot be found in the channel yet. Check the channel, then try again.");
+  }
+  onProgress(todo.length, todo.length);
+  return todo.length;
+}

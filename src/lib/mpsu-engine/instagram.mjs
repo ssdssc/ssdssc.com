@@ -1,0 +1,103 @@
+import { createHash } from "node:crypto";
+import { matchPosts } from "./hashtags.mjs";
+
+/** Official Instagram API (Instagram Login). Reads only your own account's posts. */
+const HOST = "https://graph.instagram.com";
+const VERSION = "v27.0";
+const REFRESH_AFTER = 7 * 24 * 3600_000; // tokens last 60 days; renew weekly
+
+/** People who commented, once each. The account's own replies do not count. */
+export function countCommenters(comments, ownUsername) {
+  const people = new Set();
+  for (const c of comments) {
+    const who = c.from?.username || c.username;
+    if (who && who.toLowerCase() !== ownUsername?.toLowerCase()) people.add(who.toLowerCase());
+  }
+  return people.size;
+}
+
+/** Reads all numbers into db. logins keeps the renewed token: { get(), put(value) }. */
+export async function readInstagram(db, { envToken, logins, fetchImpl = fetch }) {
+  const status = db.doc.ig;
+  const warnings = [];
+  const from = createHash("sha256").update(envToken).digest("hex");
+  // A renewed token is ignored once the settings hold a different one.
+  const kept = await logins.get();
+  let login = kept?.from === from ? kept : null;
+
+  async function call(path, params = {}) {
+    const url = path.startsWith("https://") ? new URL(path) : new URL(`${HOST}/${path}`);
+    // Paging links come from Instagram's reply; never send the token to another host.
+    if (url.origin !== HOST) throw new Error("Unexpected Instagram host");
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+    url.searchParams.set("access_token", login?.token ?? envToken);
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.error) throw new Error(body.error?.message || `Instagram returned ${res.status}`);
+    return body;
+  }
+  const api = (path, params) => call(`${VERSION}/${path}`, params);
+  async function all(path, params, maxPages) {
+    const out = [];
+    let page = await api(path, params);
+    for (let i = 1; ; i++) {
+      out.push(...(page.data || []));
+      if (!page.paging?.next || i >= maxPages) return { items: out, complete: !page.paging?.next };
+      page = await call(page.paging.next);
+    }
+  }
+
+  try {
+    try {
+      if (!login) await logins.put((login = { from, token: envToken, at: Date.now() })); // a new token cannot be renewed for 24 hours
+      else if (Date.now() - login.at > REFRESH_AFTER) {
+        const r = await call("refresh_access_token", { grant_type: "ig_refresh_token" });
+        if (r.access_token) await logins.put((login = { from, token: r.access_token, at: Date.now() }));
+      }
+    } catch (e) { warnings.push(`Could not renew the access token: ${e.message}`); }
+
+    status.account = (await api("me", { fields: "user_id,username" })).username;
+    const posts = (await all("me/media", { fields: "id,caption,permalink,timestamp,like_count,comments_count", limit: "50" }, 4)).items;
+    status.posts = posts.map((p) => ({ id: p.id, permalink: p.permalink, caption: (p.caption || "(no caption)").slice(0, 80) }));
+
+    const matched = matchPosts(db.listUnions(), posts);
+    for (const { id, post } of matched.changes) db.linkPost(id, post, false);
+    warnings.push(...matched.warnings);
+
+    for (const u of db.listUnions()) {
+      if (!u.ig_media_id) continue;
+      const post = posts.find((p) => p.id === u.ig_media_id);
+      if (!post) { warnings.push(`${u.name}: its Instagram post was not found`); continue; }
+      const fields = {};
+      if (post.like_count != null) fields.ig_likes = post.like_count;
+      else warnings.push(`${u.name}: likes are hidden on this post`);
+
+      try {
+        const ins = await api(`${u.ig_media_id}/insights`, { metric: "shares" });
+        const m = ins.data?.find((d) => d.name === "shares");
+        const value = m?.values?.[0]?.value ?? m?.total_value?.value;
+        if (value != null) fields.ig_shares = value;
+      } catch (e) { warnings.push(`${u.name}: shares not read (${e.message})`); }
+
+      // Reading every comment is the slow part, so only do it when the count moved.
+      if (post.comments_count != null && (post.comments_count !== u.ig_comments || u.ig_commenters == null)) {
+        try {
+          const { items, complete } = await all(`${u.ig_media_id}/comments`, { fields: "id,username,from", limit: "50" }, 100);
+          if (post.comments_count > 0 && !items.length) {
+            warnings.push(`${u.name}: Instagram reports ${post.comments_count} comments but did not list them, so people cannot be counted`);
+          } else {
+            if (!complete) warnings.push(`${u.name}: too many comments to read them all`);
+            fields.ig_commenters = countCommenters(items, status.account);
+            fields.ig_comments = post.comments_count;
+          }
+        } catch (e) { warnings.push(`${u.name}: comments not read (${e.message})`); }
+      }
+      db.updateUnion(u.id, fields);
+    }
+    status.lastSync = Date.now();
+    status.error = null;
+  } catch (e) {
+    status.error = e.message;
+  }
+  status.warning = warnings.length ? warnings.slice(0, 5).join(" · ") : null;
+}

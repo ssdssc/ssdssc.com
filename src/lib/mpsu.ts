@@ -1,19 +1,20 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
+import { BadRequest, createEngine } from "./mpsu-engine/engine.mjs";
+import { NotReady, createStore } from "./mpsu-engine/store.mjs";
 
 /**
  * Most Popular Science Union leaderboard. Server-only.
  *
- * The scores and the admin actions live in a program on the society's PC. That program
- * writes its state to `mpsu_state` and picks up actions from `mpsu_commands`.
+ * All data is in the Supabase table `mpsu_state`. Votes are read by short WhatsApp
+ * connections, started by visitors when the numbers are more than a few minutes old.
  */
 
 const COOKIE = "mpsu_admin";
 const SESSION_MS = 12 * 60 * 60_000;
-const PC_SILENT_MS = 60_000;
 const IP_LIMIT = 5; // wrong PINs per address in 15 minutes
 const DAY_LIMIT = 60; // wrong PINs from everyone in 24 hours
-const COMMAND_WAIT_MS = 25_000;
 
 const ALLOWED: [string, RegExp][] = [
   ["POST", /^unions$/],
@@ -34,29 +35,30 @@ function serviceKey(): string {
   return key;
 }
 
+// Same fallback as the registration routes.
+const databaseUrl = () => process.env.ESPER_SUPABASE_URL || process.env.SUPABASE_URL || "https://fdvjeotonmwizfgakeiq.supabase.co";
+
 function database(): SupabaseClient {
-  // Same fallback as the registration routes.
-  const url = process.env.ESPER_SUPABASE_URL || process.env.SUPABASE_URL || "https://fdvjeotonmwizfgakeiq.supabase.co";
-  return createClient(url, serviceKey(), { auth: { persistSession: false } });
+  return createClient(databaseUrl(), serviceKey(), { auth: { persistSession: false } });
 }
 
-export async function readState(key: "public" | "admin" | "pc"): Promise<{ value: unknown; updatedAt: number } | null> {
-  const { data, error } = await database().from("mpsu_state").select("value, updated_at").eq("key", key).maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ? { value: data.value, updatedAt: new Date(data.updated_at).getTime() } : null;
+function openStore() {
+  return createStore({ url: databaseUrl(), key: serviceKey(), igConfigured: !!process.env.IG_ACCESS_TOKEN?.trim(), prefix: process.env.MPSU_PREFIX });
 }
+function engine() {
+  return createEngine({
+    store: openStore(),
+    igToken: process.env.IG_ACCESS_TOKEN?.trim() || null,
+    // Starts at once: some actions wait for the job to begin before they answer.
+    later: (job: () => Promise<unknown>) => after(job().catch((e) => console.error("[mpsu]", e))),
+  });
+}
+
+export const publicScores = (): Promise<unknown> => engine().publicScores();
 
 interface PinCheck {
   salt: string;
   hash: string;
-}
-
-async function pcStatus(): Promise<{ online: boolean; pin: PinCheck | null }> {
-  const state = await readState("pc");
-  return {
-    online: !!state && Date.now() - state.updatedAt < PC_SILENT_MS,
-    pin: (state?.value as { pin?: PinCheck } | undefined)?.pin ?? null,
-  };
 }
 
 const hmac = (text: string) => createHmac("sha256", `mpsu-admin-v1:${serviceKey()}`).update(text).digest("base64url");
@@ -95,7 +97,7 @@ export function isSameSite(request: Request): boolean {
 
 const TOO_MANY = {
   ip: "Too many wrong PINs. Wait 15 minutes and try again.",
-  day: "Too many wrong PINs today. Use the admin page on the leaderboard PC.",
+  day: "Too many wrong PINs today. Try again tomorrow.",
 };
 
 export async function login(request: Request, pin: unknown): Promise<ApiResult & { cookie?: string }> {
@@ -125,8 +127,8 @@ export async function login(request: Request, pin: unknown): Promise<ApiResult &
   const after = await blocked(1);
   if (after) return { status: 429, body: { error: after } };
 
-  const { pin: check } = await pcStatus();
-  if (!check) return { status: 503, body: { error: "The leaderboard program has not connected yet. Start it on the PC." } };
+  const check = (await openStore().get("pin")) as PinCheck | null;
+  if (!check) return { status: 503, body: { error: "The admin PIN has not been set up yet" } };
   const given = scryptSync(typeof pin === "string" ? pin.slice(0, 64) : "", check.salt, 32).toString("hex");
   if (!sameText(given, check.hash)) return { status: 401, body: { error: "Wrong PIN" } };
 
@@ -134,14 +136,22 @@ export async function login(request: Request, pin: unknown): Promise<ApiResult &
   return { status: 200, body: { ok: true }, cookie: newCookie() };
 }
 
-export async function adminPage(request: Request): Promise<ApiResult> {
-  if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
-  const [{ online }, state] = await Promise.all([pcStatus(), readState("admin")]);
-  if (!state) return { status: 503, body: { error: "The leaderboard program has not connected yet. Start it on the PC." } };
-  return { status: 200, body: { online, data: state.value } };
+async function answer(work: () => Promise<unknown>): Promise<ApiResult> {
+  try {
+    return { status: 200, body: (await work()) as Record<string, unknown> };
+  } catch (e) {
+    if (e instanceof BadRequest) return { status: 400, body: { error: e.message } };
+    if (e instanceof NotReady) return { status: 503, body: { error: e.message } };
+    throw e;
+  }
 }
 
-/** Hands one admin action to the PC and waits for its answer. */
+export async function adminPage(request: Request): Promise<ApiResult> {
+  if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
+  return answer(async () => ({ data: await engine().adminData() }));
+}
+
+/** Carries out one admin action. */
 export async function runCommand(request: Request, input: { method?: unknown; path?: unknown; body?: unknown }): Promise<ApiResult> {
   if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
   const { method, path, body = {} } = input;
@@ -151,25 +161,5 @@ export async function runCommand(request: Request, input: { method?: unknown; pa
   if (typeof body !== "object" || body === null || JSON.stringify(body).length > 20_000) {
     return { status: 400, body: { error: "That is too much data" } };
   }
-  if (!(await pcStatus()).online) {
-    return { status: 503, body: { error: "The leaderboard PC is offline, so nothing was changed." } };
-  }
-
-  const db = database();
-  const { data: command, error } = await db.from("mpsu_commands").insert({ method, path, body }).select("id").single();
-  if (error) throw new Error(error.message);
-
-  const giveUp = Date.now() + COMMAND_WAIT_MS;
-  while (Date.now() < giveUp) {
-    await new Promise((ok) => setTimeout(ok, 500));
-    const { data } = await db.from("mpsu_commands").select("status, result").eq("id", command.id).maybeSingle();
-    if (data?.status === "done") return data.result as ApiResult;
-    if (data?.status === "expired") break;
-  }
-  // Take it back if the PC never picked it up, so it cannot run later by surprise.
-  const { data: taken } = await db.from("mpsu_commands").update({ status: "expired" })
-    .eq("id", command.id).eq("status", "new").select("id");
-  return taken?.length
-    ? { status: 503, body: { error: "The leaderboard PC did not answer, so nothing was changed." } }
-    : { status: 504, body: { error: "The PC is still working on it. This page updates when it is done." } };
+  return answer(() => engine().run(method, path, body as Record<string, unknown>));
 }

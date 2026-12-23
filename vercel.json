@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "crons": [{ "path": "/api/esper/mpsu/leaderboard", "schedule": "30 0 * * *" }],
   "headers": [
     {
       "source": "/esper/(.*\\.pdf)",

@@ -24,7 +24,7 @@ interface Scores {
   rows?: Row[];
 }
 
-const REFRESH_MS = 5000;
+const REFRESH_MS = 20_000;
 const number = (n: number) => n.toLocaleString("en-US");
 const count = (n: number, one: string) => `${number(n)} ${n === 1 ? one : `${one}s`}`;
 const time = (t: number) =>

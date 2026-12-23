@@ -54,7 +54,6 @@ interface AdminData {
     error: string | null;
     postError: string | null;
     warning: string | null;
-    live: boolean;
     lastSync: number | null;
     posting: { done: number; total: number } | null;
     channels: Channel[];
@@ -157,7 +156,6 @@ const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
 export default function MpsuAdmin() {
   const [locked, setLocked] = useState(false);
   const [data, setData] = useState<AdminData | null>(null);
-  const [online, setOnline] = useState(true);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -175,7 +173,6 @@ export default function MpsuAdmin() {
       }
       if (!res.ok) throw new Error(out.error);
       setData(out.data);
-      setOnline(out.online);
       setLocked(false);
       setProblem("");
     } catch (e) {
@@ -183,13 +180,15 @@ export default function MpsuAdmin() {
     }
   }, []);
 
+  // Quick while a code waits to be scanned or polls are being posted; slow otherwise.
+  const quick = !!data && (["scan", "connecting"].includes(data.whatsapp.state) || !!data.whatsapp.posting);
   useEffect(() => {
     if (locked) return;
     const refresh = () => { if (!document.hidden && !working.current) load(); };
     const first = setTimeout(refresh, 0);
-    const timer = setInterval(refresh, 4000);
+    const timer = setInterval(refresh, quick ? 3000 : 20_000);
     return () => { clearTimeout(first); clearInterval(timer); };
-  }, [load, locked]);
+  }, [load, locked, quick]);
 
   useEffect(() => {
     if (!toast) return;
@@ -237,10 +236,10 @@ export default function MpsuAdmin() {
     ? [
         `Linked${wa.number ? ` as +${wa.number}` : ""}.`,
         channel ? `Reading "${channel.name}".` : "Now choose a channel.",
-        wa.lastSync && `Last full read ${when(wa.lastSync)}.`,
-        channel && (wa.live ? "Live votes are on." : "Live votes are off, so votes are read every 5 minutes."),
+        wa.lastSync && `Votes last read ${when(wa.lastSync)}.`,
+        channel && "They are read every 5 minutes while someone has the leaderboard open.",
       ].filter(Boolean).join(" ")
-    : { connecting: "Connecting…", waiting: "Reconnecting…", scan: "On the spare phone, open WhatsApp > Linked devices > Link a device, then scan this:" }[wa.state] ?? "Not linked.";
+    : { connecting: "Connecting…", scan: "On the spare phone, open WhatsApp > Linked devices > Link a device, then scan this:" }[wa.state] ?? "Not linked.";
 
   const createChannel = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -337,11 +336,7 @@ export default function MpsuAdmin() {
         </div>
       </header>
 
-      {(!online || problem) && (
-        <p className={styles.offline} role="alert">
-          {problem || "The leaderboard PC is offline. This is the last information it sent, and changes cannot be saved until it is back."}
-        </p>
-      )}
+      {problem && <p className={styles.offline} role="alert">{problem}</p>}
 
       <div className={styles.panels}>
         <Panel title="WhatsApp channel">
@@ -354,7 +349,7 @@ export default function MpsuAdmin() {
           {(wa.error || wa.postError) && <p className={styles.error}>{wa.error || wa.postError}</p>}
           {wa.state === "on" && wa.warning && <p className={styles.warn}>{wa.warning}</p>}
           {wa.state === "off" && (
-            <button disabled={busy} onClick={() => send("POST", "whatsapp/connect", {}, "Connecting")}>{wa.linked ? "Reconnect" : "Link spare number"}</button>
+            <button disabled={busy} onClick={() => send("POST", "whatsapp/connect", {}, "Connecting")}>Link spare number</button>
           )}
           {wa.linked && !wa.posting && <button disabled={busy} onClick={logOutWhatsApp}>Log out WhatsApp</button>}
           {wa.state === "on" && !wa.posting && (
@@ -395,7 +390,7 @@ export default function MpsuAdmin() {
 
         <Panel title="Instagram">
           <p>
-            {!ig.configured ? "Not set up. The access token has to be added on the leaderboard PC."
+            {!ig.configured ? "Not set up. The access token has to be added to the website settings in Vercel."
               : ig.account ? `Connected as @${ig.account}.${ig.lastSync ? ` Last read ${when(ig.lastSync)}.` : ""}` : "Connecting…"}
           </p>
           {ig.error && <p className={styles.error}>{ig.error}</p>}

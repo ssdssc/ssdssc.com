@@ -3,6 +3,7 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["baileys", "pino", "qrcode"],
   turbopack: {
     root: path.resolve(__dirname),
   },

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminPage, isSameSite, runCommand, type ApiResult } from "@/lib/mpsu";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 300; // linking a number and posting polls go on after the answer
 
 async function reply(work: () => Promise<ApiResult>) {
   const headers = { "Cache-Control": "no-store" };
