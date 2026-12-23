@@ -110,5 +110,18 @@ export function createStore({ url, key, fetchImpl = fetch, igConfigured = false,
     return saved;
   }
 
-  return { load, update, create, get, put, remove, putSecret, getSecret, scores: () => get("scores") };
+  /** Actions the website hands to the always-on server. */
+  const commands = {
+    take: () => rest("PATCH", "mpsu_commands?status=eq.new", { status: "running" }, "return=representation"),
+    finish: (id, result) => rest("PATCH", `mpsu_commands?id=eq.${id}`, { status: "done", result }, "return=minimal"),
+    /** After a break, waiting actions are old: drop them instead of surprising someone. */
+    async clean() {
+      const before = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
+      await rest("PATCH", "mpsu_commands?status=in.(new,running)", { status: "expired" }, "return=minimal");
+      await rest("DELETE", `mpsu_commands?created_at=lt.${before(24)}`);
+      await rest("DELETE", `mpsu_login_attempts?created_at=lt.${before(48)}`);
+    },
+  };
+
+  return { commands, load, update, create, get, put, remove, putSecret, getSecret, scores: () => get("scores") };
 }

@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "worker:mpsu": "node worker/mpsu.mjs",
     "test:mpsu": "node --test \"test/mpsu/*.test.mjs\"",
     "esper:invite": "node scripts/esper-invite.mjs"
   },

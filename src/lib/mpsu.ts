@@ -1,20 +1,22 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
-import { BadRequest, createEngine } from "./mpsu-engine/engine.mjs";
+import { BadRequest, createEngine, isServerRunning } from "./mpsu-engine/engine.mjs";
 import { NotReady, createStore } from "./mpsu-engine/store.mjs";
 
 /**
  * Most Popular Science Union leaderboard. Server-only.
  *
- * All data is in the Supabase table `mpsu_state`. Votes are read by short WhatsApp
- * connections, started by visitors when the numbers are more than a few minutes old.
+ * All data is in the Supabase table `mpsu_state`. An always-on server (`worker/mpsu.mjs`)
+ * keeps the WhatsApp connection open and reads votes live. While it is not running, visitors
+ * start short WhatsApp connections when the numbers are more than a few minutes old.
  */
 
 const COOKIE = "mpsu_admin";
 const SESSION_MS = 12 * 60 * 60_000;
 const IP_LIMIT = 5; // wrong PINs per address in 15 minutes
 const DAY_LIMIT = 60; // wrong PINs from everyone in 24 hours
+const COMMAND_WAIT_MS = 60_000;
 
 const ALLOWED: [string, RegExp][] = [
   ["POST", /^unions$/],
@@ -161,5 +163,27 @@ export async function runCommand(request: Request, input: { method?: unknown; pa
   if (typeof body !== "object" || body === null || JSON.stringify(body).length > 20_000) {
     return { status: 400, body: { error: "That is too much data" } };
   }
+  // Whoever holds the WhatsApp connection has to do what needs WhatsApp.
+  const needsWhatsApp = path === "sync" || path.startsWith("whatsapp/");
+  if (needsWhatsApp && isServerRunning(await openStore().load())) return askServer(method, path, body);
   return answer(() => engine().run(method, path, body as Record<string, unknown>));
+}
+
+async function askServer(method: string, path: string, body: object): Promise<ApiResult> {
+  const db = database();
+  const { data: command, error } = await db.from("mpsu_commands").insert({ method, path, body }).select("id").single();
+  if (error) throw new Error(error.message);
+  const giveUp = Date.now() + COMMAND_WAIT_MS;
+  while (Date.now() < giveUp) {
+    await new Promise((ok) => setTimeout(ok, 700));
+    const { data } = await db.from("mpsu_commands").select("status, result").eq("id", command.id).maybeSingle();
+    if (data?.status === "done") return data.result as ApiResult;
+    if (data?.status === "expired") break;
+  }
+  // Take it back if the server never picked it up, so it cannot run later by surprise.
+  const { data: taken } = await db.from("mpsu_commands").update({ status: "expired" })
+    .eq("id", command.id).eq("status", "new").select("id");
+  return taken?.length
+    ? { status: 503, body: { error: "The server did not answer, so nothing was changed. Try again in a few minutes." } }
+    : { status: 504, body: { error: "The server is still working on it. This page updates when it is done." } };
 }

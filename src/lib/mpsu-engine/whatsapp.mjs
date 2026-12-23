@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { parseChannels, parsePolls } from "./whatsapp-parse.mjs";
 
 /**
- * Short WhatsApp connections with a linked spare number: connect, do one job, disconnect.
+ * WhatsApp connections with a linked spare number: short ones for the website, or one that
+ * stays open for the always-on server.
  * It never votes, reacts, or writes to people or groups.
  * This is an unofficial connection, so WhatsApp may block the number.
  */
@@ -20,7 +21,7 @@ const pack = (v) => JSON.parse(JSON.stringify(v, BufferJSON.replacer));
 const unpack = (v) => JSON.parse(JSON.stringify(v), BufferJSON.reviver);
 
 /** The login as plain data: { creds, keys: { "type/id": value } }. */
-function openLogin(saved) {
+function openLogin(saved, changed) {
   const creds = saved ? unpack(saved.creds) : initAuthCreds();
   const keys = { ...saved?.keys };
   return {
@@ -40,6 +41,7 @@ function openLogin(saved) {
             if (value) keys[`${type}/${id}`] = pack(value);
             else delete keys[`${type}/${id}`];
           }
+          changed();
         },
       },
     },
@@ -47,14 +49,15 @@ function openLogin(saved) {
 }
 
 /**
- * Connects, runs job(client), and always disconnects. saveLogin gets the login each time it
- * matters. With onQr, a new number can be linked by scanning the code.
+ * Opens a connection. saveLogin gets the login each time it matters. With onQr, a new number
+ * can be linked by scanning the code. onEnd is called once if an open connection drops, and
+ * onNews when something happened in a channel.
  */
-export async function withWhatsApp({ login: saved, saveLogin, onQr, seconds = 45, makeSocket = makeWASocket }, job) {
-  const login = openLogin(saved);
-  const deadline = Date.now() + seconds * 1000;
+export async function openWhatsApp({ login: saved, saveLogin, onQr, seconds = 45, makeSocket = makeWASocket, onEnd = () => {}, onNews = () => {}, onLoginChange = () => {} }) {
+  const login = openLogin(saved, onLoginChange);
   let sock;
   let loggedOut = false;
+  let ready = false;
   const open = () => new Promise((ok, fail) => {
     sock = makeSocket({
       auth: login.auth,
@@ -66,8 +69,10 @@ export async function withWhatsApp({ login: saved, saveLogin, onQr, seconds = 45
       shouldIgnoreJid: (jid) => !isJidNewsletter(jid), // private chats are none of our business
     });
     const s = sock;
-    s.ev.on("creds.update", (change) => Object.assign(login.creds, change));
+    s.ws?.on("CB:notification,type:newsletter", (node) => onNews(node.attrs?.from));
+    s.ev.on("creds.update", (change) => { Object.assign(login.creds, change); onLoginChange(); });
     s.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+      if (s !== sock) return;
       if (qr) {
         if (onQr) QRCode.toDataURL(qr, { margin: 2, width: 280 }).then(onQr).catch(fail);
         else fail(new LoggedOut("Link the WhatsApp number first"));
@@ -78,32 +83,57 @@ export async function withWhatsApp({ login: saved, saveLogin, onQr, seconds = 45
         if (code === DisconnectReason.loggedOut) fail(new LoggedOut("WhatsApp unlinked this number. Link it again."));
         else if (code === DisconnectReason.forbidden) fail(new Error("WhatsApp refused this number. It may be blocked. Link another number."));
         else fail(Object.assign(new Error(onQr && !login.creds.me ? "The QR code expired. Try again." : `WhatsApp closed the connection (${code ?? "no reason"})`), { code }));
+        if (ready) { ready = false; onEnd(code); }
       }
     });
   });
-  let timer;
-  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error("WhatsApp took too long to answer")), deadline - Date.now()); });
-  late.catch(() => {});
+  const save = async () => { if (login.creds.me && !loggedOut) await saveLogin(login.dump()); };
+  const close = async () => {
+    ready = false;
+    const s = sock;
+    if (login.creds.me && !loggedOut) await wait(800); // let WhatsApp's last key updates arrive
+    try { await save(); } finally { sock = null; s?.end(undefined); }
+  };
+  const limit = timeLimit(seconds);
   try {
     for (let i = 0; ; i++) {
       try {
-        await Promise.race([open(), late]);
+        await Promise.race([open(), limit.late]);
         break;
       } catch (e) {
         if (e.code !== DisconnectReason.restartRequired || i > 2) throw e; // normal right after scanning the QR code
         await saveLogin(login.dump());
       }
     }
-    const client = createClient(sock);
-    client.logout = async () => { loggedOut = true; await sock.logout(); };
-    return await Promise.race([job(client), late]);
+  } catch (e) {
+    await close();
+    throw e;
   } finally {
-    clearTimeout(timer);
-    if (login.creds.me && !loggedOut) {
-      await wait(800); // let WhatsApp's last key updates arrive
-      await saveLogin(login.dump());
-    }
-    sock?.end(undefined);
+    limit.stop();
+  }
+  ready = true;
+  const client = createClient(sock);
+  client.logout = async () => { loggedOut = true; ready = false; await sock.logout(); };
+  return { client, save, close };
+}
+
+/** "late" fails after the given time. */
+export function timeLimit(seconds) {
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error("WhatsApp took too long to answer")), seconds * 1000); });
+  late.catch(() => {});
+  return { late, stop: () => clearTimeout(timer) };
+}
+
+/** Connects, runs job(client), and always disconnects. */
+export async function withWhatsApp({ seconds = 45, ...options }, job) {
+  const limit = timeLimit(seconds);
+  const session = await openWhatsApp({ seconds, ...options });
+  try {
+    return await Promise.race([job(session.client), limit.late]);
+  } finally {
+    limit.stop();
+    await session.close();
   }
 }
 
@@ -153,5 +183,7 @@ function createClient(sock) {
       return { jid: made.id, name: made.name || name, role: "OWNER", canPost: true, link: made.invite ? `https://whatsapp.com/channel/${made.invite}` : null };
     },
     send: (jid, message) => sock.sendMessage(jid, message),
+    /** Asks WhatsApp to report votes as they happen. Returns for how many seconds it will. */
+    watch: async (jid) => Number((await sock.subscribeNewsletterUpdates(jid))?.duration) || 60,
   };
 }

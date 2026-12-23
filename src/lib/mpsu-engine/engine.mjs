@@ -13,6 +13,9 @@ const INSTAGRAM_EVERY = 30 * 60_000;
 const BUSY = "WhatsApp is being read right now. Try again in a minute.";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+/** True while the always-on server holds the WhatsApp connection. */
+export const isServerRunning = (doc) => doc.lock?.owner === "server" && doc.lock.until > Date.now();
+
 export class BadRequest extends Error {}
 const need = (ok, message) => { if (!ok) throw new BadRequest(message); };
 const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 1e9;
@@ -81,9 +84,20 @@ export function changeData(db, method, path, b) {
 }
 
 /** @param {any} options */
-export function createEngine({ store, igToken = null, later, connect = withWhatsApp, instagram = readInstagram, lockWaitMs = 20_000, postTiming }) {
+export function createEngine({ store, igToken = null, later, connect = withWhatsApp, instagram = readInstagram, lockWaitMs = 20_000, postTiming, holder = null }) {
   /** Only one WhatsApp connection may exist at a time. Returns false if it stayed busy. */
+  let turn = Promise.resolve();
   async function locked(seconds, waitMs, claim, run) {
+    if (holder) {
+      // The always-on server already holds the lock, so its jobs only take turns with each other.
+      const mine = turn.then(async () => {
+        if (!(await store.update((db) => claim(db)))) return false;
+        await run();
+        return true;
+      });
+      turn = mine.catch(() => {});
+      return mine;
+    }
     const id = randomUUID();
     const giveUp = Date.now() + waitMs;
     for (;;) {
@@ -185,7 +199,7 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
     const s = db.settings();
     const jumps = new Set(db.jumps());
     const working = doc.lock?.until > Date.now();
-    const { wa } = doc;
+    const wa = { ...doc.wa, live: isServerRunning(doc) };
     return {
       settings: { ...s, frozen: s.frozen ? { at: s.frozen.at } : null },
       unions: db.listUnions().map((u) => {
@@ -336,5 +350,12 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
     return reply;
   }
 
-  return { publicScores, adminData, run, refresh };
+  /** For the always-on server: read now, unless there is nothing to read. */
+  const read = () => locked(110, lockWaitMs, (db) => {
+    if (db.doc.settings.frozen) return false;
+    db.doc.lastTry = Date.now();
+    return true;
+  }, () => readAll(false));
+
+  return { publicScores, adminData, run, refresh, read };
 }
