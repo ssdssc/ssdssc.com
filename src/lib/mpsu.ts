@@ -3,13 +3,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { BadRequest, createEngine, isServerRunning } from "./mpsu-engine/engine.mjs";
 import { NotReady, createStore } from "./mpsu-engine/store.mjs";
+import { wakeServer } from "./mpsu-engine/wake.mjs";
 
 /**
  * Most Popular Science Union leaderboard. Server-only.
  *
- * All data is in the Supabase table `mpsu_state`. An always-on server (`worker/mpsu.mjs`)
- * keeps the WhatsApp connection open and reads votes live. While it is not running, visitors
- * start short WhatsApp connections when the numbers are more than a few minutes old.
+ * All data is in the Supabase table `mpsu_state`. A server on Render (`worker/mpsu.mjs`)
+ * keeps the WhatsApp connection open and reads votes live. Visits wake it. While it is not
+ * running, visitors start short WhatsApp connections when the numbers are more than a few
+ * minutes old.
  */
 
 const COOKIE = "mpsu_admin";
@@ -56,7 +58,12 @@ function engine() {
   });
 }
 
-export const publicScores = (): Promise<unknown> => engine().publicScores();
+const wake = () => after(wakeServer(openStore()).catch((e) => console.error("[mpsu]", e)));
+
+export function publicScores(): Promise<unknown> {
+  wake();
+  return engine().publicScores();
+}
 
 interface PinCheck {
   salt: string;
@@ -150,6 +157,7 @@ async function answer(work: () => Promise<unknown>): Promise<ApiResult> {
 
 export async function adminPage(request: Request): Promise<ApiResult> {
   if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
+  wake();
   return answer(async () => ({ data: await engine().adminData() }));
 }
 
