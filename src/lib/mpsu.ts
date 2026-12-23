@@ -20,7 +20,7 @@ const ALLOWED: [string, RegExp][] = [
   ["PATCH", /^unions\/\d+$/],
   ["PATCH", /^settings$/],
   ["POST", /^sync$/],
-  ["POST", /^whatsapp\/(connect|channels|select|create|union-polls)$/],
+  ["POST", /^whatsapp\/(connect|logout|channels|select|create|union-polls)$/],
 ];
 
 export interface ApiResult {

@@ -255,6 +255,11 @@ export default function MpsuAdmin() {
       send("POST", "whatsapp/union-polls", {}, "Posting has started");
     }
   };
+  const logOutWhatsApp = () => {
+    if (confirm("Log out WhatsApp? Votes stop updating until a number is linked again with a QR code. Votes already counted stay.")) {
+      send("POST", "whatsapp/logout", {}, "WhatsApp logged out");
+    }
+  };
   const saveWeights = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -326,7 +331,7 @@ export default function MpsuAdmin() {
         <div className={styles.actions}>
           {busy && <span className={styles.muted}>Saving…</span>}
           <Link className={styles.button} href="/esper/inter/mpsu/leaderboard" target="_blank">Open leaderboard</Link>
-          <button onClick={lockPage}>Lock page</button>
+          <button onClick={lockPage}>Log out</button>
           <button disabled={busy} onClick={toggleFreeze}>{s.frozen ? `Unlock results (locked ${when(s.frozen.at)})` : "Lock final results"}</button>
           <button className={styles.main} disabled={busy || !!s.frozen} onClick={() => send("POST", "sync", {}, "Updated")}>Update now</button>
         </div>
@@ -351,6 +356,7 @@ export default function MpsuAdmin() {
           {wa.state === "off" && (
             <button disabled={busy} onClick={() => send("POST", "whatsapp/connect", {}, "Connecting")}>{wa.linked ? "Reconnect" : "Link spare number"}</button>
           )}
+          {wa.linked && !wa.posting && <button disabled={busy} onClick={logOutWhatsApp}>Log out WhatsApp</button>}
           {wa.state === "on" && !wa.posting && (
             <>
               <label htmlFor="mpsu-channel">Channel to use</label>
