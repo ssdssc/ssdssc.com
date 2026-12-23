@@ -1,5 +1,6 @@
 "use client";
 
+import { UPLOAD_CACHE_SECONDS, isUploadTooLarge, uploadLimitMb } from "@/lib/esperUploads";
 import { useState, useRef, useEffect } from "react";
 import Header from "@/components/common/Header";
 import Footer from "@/components/common/Footer";
@@ -90,8 +91,6 @@ const initialFormFields: FormFields = {
   shortFilmDriveLink: "",
   photoDescription: "",
 };
-
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB per file
 
 export default function EsperRegisterForm({
   type,
@@ -432,9 +431,9 @@ export default function EsperRegisterForm({
       }
 
       for (const [field, file] of Object.entries(filesToUpload)) {
-        if (file.size > MAX_UPLOAD_BYTES) {
+        if (isUploadTooLarge(field, file.size)) {
           throw new Error(
-            `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 50 MB limit for ${field}.`
+            `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB) is too large. The limit for this file is ${uploadLimitMb(field)} MB.`
           );
         }
       }
@@ -487,6 +486,7 @@ export default function EsperRegisterForm({
               method: "PUT",
               headers: {
                 "Content-Type": file.type || "application/octet-stream",
+                "Cache-Control": `max-age=${UPLOAD_CACHE_SECONDS}`,
               },
               body: file,
             });
@@ -830,7 +830,7 @@ export default function EsperRegisterForm({
                       <span className="file-upload-title">
                         {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
                       </span>
-                      <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 50 MB)</span>
+                      <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 10 MB)</span>
                     </div>
                     {contestantPhoto && (
                       <button
@@ -943,7 +943,7 @@ export default function EsperRegisterForm({
                             <span className="file-upload-title" id="school-logo-filename">
                               {schoolLogo ? `${schoolLogo.name} (${(schoolLogo.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload school logo"}
                             </span>
-                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended transparent PNG · Max 50 MB)</span>
+                            <span className="file-upload-hint">PNG, JPG, or WebP (Recommended transparent PNG · Max 10 MB)</span>
                           </div>
                           {schoolLogo && (
                             <button
@@ -1112,7 +1112,7 @@ export default function EsperRegisterForm({
                           <span className="file-upload-title">
                             {contestantPhoto ? `${contestantPhoto.name} (${(contestantPhoto.size / 1024).toFixed(1)} KB)` : "Click or drag & drop to upload photo"}
                           </span>
-                          <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 50 MB)</span>
+                          <span className="file-upload-hint">PNG, JPG, or WebP (Formal headshot / portrait recommended · Max 10 MB)</span>
                         </div>
                         {contestantPhoto && (
                           <button

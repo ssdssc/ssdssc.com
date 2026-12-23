@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { isEsperRegistrationClosed } from "@/lib/esperRegistration";
+import { isUploadTooLarge, uploadLimitMb } from "@/lib/esperUploads";
 import { checkInvite, INVITE_ERROR_MESSAGES } from "@/lib/esperInvite";
 
-const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB Supabase Storage limit
 const BUCKET_NAME = "esper-uploads";
 
 const ALLOWED_FIELDS: Record<string, { label: string; mimeTypes: string[] }> = {
@@ -113,9 +113,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (size > MAX_FILE_BYTES) {
+    if (isUploadTooLarge(field, size)) {
       return NextResponse.json(
-        { error: `${config.label} exceeds the 50 MB limit.` },
+        { error: `${config.label} exceeds the ${uploadLimitMb(field)} MB limit.` },
         { status: 413 }
       );
     }

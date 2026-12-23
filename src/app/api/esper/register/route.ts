@@ -1,3 +1,4 @@
+import { UPLOAD_CACHE_SECONDS } from "@/lib/esperUploads";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { checkGoogleLink } from "@/lib/verifyGoogleLink";
@@ -220,6 +221,7 @@ export async function POST(request: Request) {
           .from("esper-uploads")
           .upload(storagePath, buffer, {
             contentType: file.type || "application/octet-stream",
+            cacheControl: String(UPLOAD_CACHE_SECONDS),
             upsert: true,
           });
 
