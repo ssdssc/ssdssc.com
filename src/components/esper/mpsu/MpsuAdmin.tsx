@@ -238,7 +238,7 @@ export default function MpsuAdmin() {
         `Linked${wa.number ? ` as +${wa.number}` : ""}.`,
         channel ? `Reading "${channel.name}".` : "Now choose a channel.",
         wa.lastSync && `Votes last read ${when(wa.lastSync)}.`,
-        channel && (wa.live ? "The live server is on, so new votes show in about a minute." : "The live server is off, so votes are read every 5 minutes while someone has the leaderboard open."),
+        channel && (wa.live ? "The live server is on, so new votes show in about a minute." : "Votes are read about every 5 minutes, day and night."),
       ].filter(Boolean).join(" ")
     : { connecting: "Connecting…", scan: "On the spare phone, open WhatsApp > Linked devices > Link a device, then scan this:" }[wa.state] ?? "Not linked.";
 
