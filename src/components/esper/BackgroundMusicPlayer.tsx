@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
 const TARGET_VOLUME = 0.35;
 const FADE_DURATION = 5.0; // 5-second fade in and fade out on loop
 
 export default function BackgroundMusicPlayer() {
+  // No music on the admin page, where people work.
+  return usePathname() === "/esper/inter/mpsu/admin" ? null : <MusicPlayer />;
+}
+
+function MusicPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);

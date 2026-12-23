@@ -1,0 +1,63 @@
+.admin, .lock {
+  --surface: #121211; --line: #2b2822; --muted: #a8a193; --gold: #ffd57e; --gold-deep: #a66e0a; --bad: #f87171;
+  min-height: 100vh; box-sizing: border-box; background: #070707; color: #f4f1ea; color-scheme: dark;
+  font: 16px/1.5 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+}
+.admin { padding: 28px max(24px, calc((100vw - 1400px) / 2)) 64px; }
+.admin *, .lock * { box-sizing: border-box; }
+.admin h1, .admin h2, .lock h1 { font-family: Constantine, Georgia, serif; font-weight: 400; line-height: 1.15; margin: 0; }
+.admin h1 { font-size: 1.8rem; color: var(--gold); }
+.admin h2 { font-size: 1.2rem; margin-bottom: 10px; }
+.admin p { margin: 0 0 10px; }
+.admin a { color: var(--gold); }
+.admin header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.admin button, .admin input, .admin select, .lock button, .admin a.button, .lock a.button {
+  font: inherit; color: inherit; border-radius: 6px; border: 1px solid #45403a; background: #1a1917; padding: 7px 11px; min-width: 0;
+}
+.admin button, .lock button { cursor: pointer; }
+.admin button:hover, .lock button:hover, .admin a.button:hover, .lock a.button:hover { border-color: var(--gold); }
+.admin button:disabled, .lock button:disabled { opacity: .5; cursor: default; }
+.admin a.button, .lock a.button { display: inline-block; text-align: center; text-decoration: none; }
+.admin button.main, .lock button.main { background: var(--gold); border-color: var(--gold); color: #1a1204; font-weight: 600; }
+.admin :focus-visible, .lock button:focus-visible, .lock a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.error { color: var(--bad); }
+.warn { color: var(--gold); }
+.offline { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; color: var(--bad); }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; margin: 0 0 32px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.qr { background: #fff; border-radius: 8px; display: block; width: 240px; height: 240px; margin: 10px 0; }
+.admin label, .lock label { display: block; font-size: .875rem; color: var(--muted); }
+.line { display: flex; gap: 8px; margin: 8px 0; }
+.line input, .line select { flex: 1; min-width: 0; }
+.line button { white-space: nowrap; }
+.weights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.weights input { width: 100%; }
+.admin label.check { display: flex; gap: 8px; align-items: flex-start; color: inherit; margin: 8px 0; }
+.check input { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; }
+.scroll table { border-collapse: collapse; width: 100%; min-width: 1120px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.scroll th, .scroll td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.scroll tbody tr:last-child td { border-bottom: 0; }
+.scroll th { color: var(--muted); font-weight: 600; background: var(--surface); }
+.scroll select { width: 100%; min-width: 160px; max-width: 230px; }
+.scroll input.name { width: 100%; min-width: 190px; }
+.scroll input.count { width: 72px; }
+.scroll input.set { border-color: var(--gold); }
+.scroll button.tag { padding: 2px 0; border-color: transparent; background: none; color: var(--gold); font-size: .8rem; user-select: text; white-space: nowrap; }
+.off { opacity: .5; }
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a2620; border: 1px solid var(--gold); border-radius: 8px; padding: 10px 16px; max-width: 90vw; }
+
+.lock { padding: 18vh max(20px, calc((100vw - 300px) / 2)) 40px; }
+.lock h1 { font-size: 2rem; color: var(--gold); margin-bottom: 24px; }
+.lock button, .lock a.button { width: 100%; }
+.lock button { margin: 16px 0 10px; }
+.lock .error { margin: 10px 0 0; }
+.pin { position: relative; margin-top: 8px; }
+.pin input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.boxes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.boxes i { height: 54px; display: grid; place-items: center; background: var(--surface); border: 1px solid #4a4438; border-radius: 8px; }
+.boxes i.full { border-color: var(--gold-deep); }
+.boxes i.full::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); }
+.pin input:focus + .boxes i.next { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
