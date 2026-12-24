@@ -146,15 +146,24 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
     }
   }
 
-  /** Returns the numbers of all polls in the channel, or null when it was not read to the end. */
+  /** Returns the numbers of known polls that are no longer in the channel. */
   async function readVotes(work, client) {
     const channel = work.doc.settings.waChannel;
-    if (!channel) return null;
-    const { polls, warning, complete } = await client.readPolls(channel.jid);
+    if (!channel) return [];
+    const { polls, warning, from } = await client.readPolls(channel.jid);
     polls.forEach(work.savePoll);
     work.applyPollVotes();
     Object.assign(work.doc.wa, { warning, lastSync: Date.now() });
-    return complete ? polls.map((p) => p.serverId) : null;
+    return work.listPolls().map((p) => p.server_id).filter((id) => Number(id) >= from && !polls.some((p) => p.serverId === id));
+  }
+  /** Reads votes and forgets polls deleted in WhatsApp. "sure" looks twice now instead of waiting for the next read. */
+  async function readVotesAndDeletions(work, client, sure) {
+    const gone = await readVotes(work, client);
+    if (!gone.length) return;
+    if (!sure) return work.notePollsMissing(gone);
+    await sleep(postTiming?.settleMs ?? 3000);
+    const again = await readVotes(work, client);
+    work.removePolls(gone.filter((id) => again.includes(id)));
   }
   async function readChannels(work, client) {
     const channels = await client.channels();
@@ -169,17 +178,21 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
       const { doc } = work;
       const igDue = igToken && (force || Date.now() - (doc.ig.lastSync ?? 0) > INSTAGRAM_EVERY);
       await Promise.all([
-        doc.wa.linked && doc.settings.waChannel ? whatsapp(work, (client) => readVotes(work, client)).catch(() => {}) : null,
+        doc.wa.linked && doc.settings.waChannel ? whatsapp(work, (client) => readVotesAndDeletions(work, client, force)).catch(() => {}) : null,
         igDue ? instagram(work, { envToken: igToken, logins: { get: () => store.getSecret("ig-login"), put: (v) => store.putSecret("ig-login", v) } }) : null,
       ]);
     });
   }
 
-  /** What the public page shows. When the numbers are getting old, a new read starts by itself. */
-  async function publicScores() {
+  /**
+   * What the public page shows. When the numbers are getting old, a new read starts by itself:
+   * sooner when "watched", because someone has the page open.
+   */
+  async function publicScores(watched = false) {
     const saved = await store.scores();
     if (!saved) return { notStarted: true };
-    if (saved.nextSync != null && Date.now() >= saved.nextSync) later(() => refresh(saved.nextSync));
+    const due = (watched ? saved.watchedSync : null) ?? saved.nextSync;
+    if (due != null && Date.now() >= due) later(() => refresh(due));
     return saved.scores;
   }
   /** Many visitors may ask at once; only the first one after "due" gets to read. */
@@ -272,9 +285,9 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
           db: work,
           send: (message) => client.send(jid, message),
           sync: async () => {
-            const inChannel = await readVotes(work, client);
+            const gone = await readVotes(work, client);
             if (work.doc.wa.warning?.startsWith("Vote counts")) throw new Error(work.doc.wa.warning);
-            return inChannel;
+            return gone;
           },
           onProgress: (done, total) => show({ posting: { done, total } }),
           gapMs: () => 12_000 + Math.random() * 6000, // slow on purpose, but short enough for one run

@@ -30,6 +30,26 @@ const count = (n: number, one: string) => `${number(n)} ${n === 1 ? one : `${one
 const time = (t: number) =>
   new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo" });
 
+/** Outline icons, drawn on a 24 by 24 grid. */
+const ICONS = {
+  vote: "M4 4h16v16H4z M8 12.5l3 3 5.5-6.5",
+  like: "M12 20.5S3.5 15.5 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.2-8.5 11.2-8.5 11.2z",
+  comment: "M4 4.5h16v12h-9L6.5 20.5v-4H4z",
+  reshare: "M17 2.5l3.5 3.5L17 9.5 M3.5 11.5V8.5A2.5 2.5 0 0 1 6 6h14.5 M7 21.5L3.5 18 7 14.5 M20.5 12.5v3A2.5 2.5 0 0 1 18 18H3.5",
+};
+
+function Stat({ kind, n }: { kind: keyof typeof ICONS; n: number }) {
+  return (
+    <span className="inline-flex items-center gap-1" title={count(n, kind)}>
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={ICONS[kind]} />
+      </svg>
+      <span aria-hidden="true">{number(n)}</span>
+      <span className="sr-only">{count(n, kind)}</span>
+    </span>
+  );
+}
+
 function statusLine(scores: Scores | null, failed: boolean): string {
   if (failed) return "Could not load the latest scores. Trying again.";
   if (!scores) return "Loading scores…";
@@ -46,7 +66,7 @@ export default function Leaderboard() {
     const load = async () => {
       if (document.hidden) return;
       try {
-        const res = await fetch("/api/esper/mpsu/leaderboard");
+        const res = await fetch("/api/esper/mpsu/leaderboard?watch");
         if (!res.ok) throw new Error();
         const next: Scores = await res.json();
         if (stopped) return;
@@ -100,15 +120,15 @@ export default function Leaderboard() {
               )}
               <div className="min-w-0">
                 <div className="font-semibold break-words">{row.name}</div>
-                <div className="text-sm text-white/65 tabular-nums">
-                  {[count(row.votes, "vote"), count(row.likes, "like"), count(row.comments, "comment"), count(row.shares, "reshare")].join(", ")}
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-white/65 tabular-nums">
+                  <Stat kind="vote" n={row.votes} />
+                  <Stat kind="like" n={row.likes} />
+                  <Stat kind="comment" n={row.comments} />
+                  <Stat kind="reshare" n={row.shares} />
                   {row.instagram && (
-                    <>
-                      {" · "}
-                      <a href={row.instagram} target="_blank" rel="noopener noreferrer" className="text-[#ffd57e] underline">
-                        View post
-                      </a>
-                    </>
+                    <a href={row.instagram} target="_blank" rel="noopener noreferrer" className="text-[#ffd57e] underline">
+                      View post
+                    </a>
                   )}
                 </div>
               </div>

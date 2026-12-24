@@ -10,7 +10,7 @@ function channel(db, posts = [], { lose = false } = {}) {
   return {
     posts,
     send: async (m) => { posts.push(m.poll); },
-    sync: async () => { if (!lose) posts.forEach((p, i) => db.savePoll({ serverId: String(i + 100), question: p.name, options: p.values.map((name, j) => ({ name, votes: j })), postedAt: 1 })); },
+    sync: async () => { if (!lose) posts.forEach((p, i) => db.savePoll({ serverId: String(i + 100), question: p.name, options: p.values.map((name, j) => ({ name, votes: j })), postedAt: 1 })); return []; },
   };
 }
 const fast = { gapMs: () => 0, settleMs: 0 };
@@ -77,15 +77,16 @@ test("polls deleted in WhatsApp are forgotten and new ones are posted, but only 
     for (const u of db.listUnions()) db.updateUnion(u.id, { wa_server_id: "100", wa_option: u.name, wa_votes: 5 });
     const posts = [];
     const read = () => posts.map((p, i) => { const serverId = String(200 + i); db.savePoll({ serverId, question: p.name, options: p.values.map((name) => ({ name, votes: 0 })), postedAt: 2 }); return serverId; });
-    return { db, posts, read, send: async (m) => { posts.push(m.poll); } };
+    const gone = () => { const seen = read(); return db.listPolls().map((p) => p.server_id).filter((id) => !seen.includes(id)); };
+    return { db, posts, gone, send: async (m) => { posts.push(m.poll); } };
   };
   const a = await start();
-  assert.equal(await postUnionPolls({ ...a, sync: async () => a.read(), ...fast }), 1);
+  assert.equal(await postUnionPolls({ ...a, sync: async () => a.gone(), ...fast }), 1);
   assert.deepEqual(a.db.listPolls().map((p) => p.server_id), ["200"]);
   assert.ok(a.db.listUnions().every((u) => u.wa_server_id === "200" && u.wa_votes === 0));
 
-  // Seen on the second look, or never sure: nothing is forgotten or posted.
-  for (const replies of [[[], ["100"]], [null, null]]) {
+  // Seen on the second look, or never missing: nothing is forgotten or posted.
+  for (const replies of [[["100"], []], [[]]]) {
     const b = await start();
     await assert.rejects(postUnionPolls({ ...b, sync: async () => replies.shift(), ...fast }), /are still in the channel/);
     assert.equal(b.posts.length, 0);

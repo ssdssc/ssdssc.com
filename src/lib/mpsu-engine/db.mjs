@@ -65,7 +65,10 @@ export function openDoc(doc) {
     // A null count means WhatsApp sent no number this time: keep the last known one.
     const old = doc.polls.find((p) => p.server_id === serverId);
     const merged = options.map((o) => ({ name: o.name, votes: o.votes ?? old?.options.find((x) => x.name === o.name)?.votes ?? null }));
-    if (old) Object.assign(old, { question, options: merged });
+    if (old) {
+      Object.assign(old, { question, options: merged });
+      delete old.missing;
+    }
     else doc.polls.push({ server_id: serverId, question, options: merged, posted_at: postedAt });
   };
   const clearPolls = () => {
@@ -76,6 +79,12 @@ export function openDoc(doc) {
   const removePolls = (serverIds) => {
     doc.polls = doc.polls.filter((p) => !serverIds.includes(p.server_id));
     for (const u of doc.unions) if (serverIds.includes(u.wa_server_id)) Object.assign(u, { wa_server_id: null, wa_option: null, wa_votes: null });
+  };
+  /** For ordinary reads: a poll is forgotten when two reads in a row do not find it. */
+  const notePollsMissing = (serverIds) => {
+    const twice = doc.polls.filter((p) => p.missing && serverIds.includes(p.server_id)).map((p) => p.server_id);
+    for (const p of doc.polls) if (serverIds.includes(p.server_id)) p.missing = true;
+    removePolls(twice);
   };
   /** Copies fresh vote counts from the polls onto the unions linked to them. */
   const applyPollVotes = () => {
@@ -122,7 +131,7 @@ export function openDoc(doc) {
 
   return {
     doc, history, settings, setSetting, listUnions, getUnion, addUnion, updateUnion, linkPost, getPoll, listPolls,
-    savePoll, clearPolls, removePolls, applyPollVotes, takeSnapshots, jumps, liveRows, publicLeaderboard,
+    savePoll, clearPolls, removePolls, notePollsMissing, applyPollVotes, takeSnapshots, jumps, liveRows, publicLeaderboard,
   };
 }
 
@@ -153,6 +162,8 @@ export function mergeWork(db, base, work) {
       if (before[k] !== after[k] && now[k] === before[k]) now[k] = after[k];
     }
   }
+  // Also unlinks a school that an admin linked to a poll while the job found it deleted.
+  db.removePolls(base.polls.map((p) => p.server_id).filter((id) => !work.polls.some((p) => p.server_id === id)));
   db.applyPollVotes();
   db.takeSnapshots();
   return true;

@@ -60,9 +60,10 @@ function engine() {
 
 const wake = () => after(wakeServer(openStore()).catch((e) => console.error("[mpsu]", e)));
 
-export function publicScores(): Promise<unknown> {
+/** watched: the leaderboard is open on someone's screen, so votes are read more often. */
+export function publicScores(watched: boolean): Promise<unknown> {
   wake();
-  return engine().publicScores();
+  return engine().publicScores(watched);
 }
 
 interface PinCheck {
@@ -158,7 +159,11 @@ async function answer(work: () => Promise<unknown>): Promise<ApiResult> {
 export async function adminPage(request: Request): Promise<ApiResult> {
   if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
   wake();
-  return answer(async () => ({ data: await engine().adminData() }));
+  return answer(async () => {
+    const e = engine();
+    await e.publicScores(true); // only to start a read when it is time for one
+    return { data: await e.adminData() };
+  });
 }
 
 /** Carries out one admin action. */

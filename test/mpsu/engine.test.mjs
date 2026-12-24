@@ -43,7 +43,7 @@ function fakeWhatsApp() {
       await w.during();
       const out = await run({
         number: "94700000000",
-        readPolls: async () => ({ polls: structuredClone(w.polls), complete: true, warning: w.polls.length ? null : "No polls found in this channel yet." }),
+        readPolls: async () => ({ polls: structuredClone(w.polls), from: w.from ?? 0, warning: w.polls.length ? null : "No polls found in this channel yet." }),
         channels: async () => [mine, other],
         createChannel: async (name) => ({ ...mine, jid: "3@newsletter", name }),
         send: async (jid, { poll }) => { w.polls.push({ serverId: String((w.nextId ?? 100) + w.polls.length), question: poll.name, postedAt: 1, options: poll.values.map((name) => ({ name, votes: 0 })) }); },
@@ -199,8 +199,6 @@ test("posting makes the polls once, links every school, and needs an admin", asy
   assert.equal(wa.polls.length, 2, "a second press posts nothing");
   const oldIds = wa.polls.map((p) => p.serverId);
   wa.polls = [];
-  await engine.run("POST", "sync", {});
-  assert.ok((await engine.adminData()).unions.every((u) => u.wa_server_id), "a normal read never drops votes");
   wa.nextId = 300;
   await engine.run("POST", "whatsapp/union-polls", {});
   await settle();
@@ -209,6 +207,53 @@ test("posting makes the polls once, links every school, and needs an admin", asy
   assert.ok(data.unions.every((u) => u.wa_server_id && !oldIds.includes(u.wa_server_id)));
   await store.update((db) => { db.setSetting("waChannel", other); });
   await assert.rejects(engine.run("POST", "whatsapp/union-polls", {}), /not an admin/);
+});
+
+test("a poll deleted in WhatsApp is unlinked: at once by the button, else after two reads in a row miss it", async () => {
+  const { engine, wa, store } = await setup();
+  const p = poll(["Ananda", 5]);
+  const state = async () => { const d = await engine.adminData(); return [d.unions[0].wa_server_id, d.unions[0].wa_votes, d.polls.length]; };
+  const fresh = async () => { wa.polls = [p]; await engine.run("POST", "sync", {}); await link(engine, 1, "Ananda"); };
+  const read = async () => { await store.update((db) => { db.doc.lastTry = 0; }); await engine.refresh(1); };
+  const linked = ["100", 5, 1], gone = [null, null, 0];
+  await fresh();
+  wa.polls = [];
+  await read();
+  assert.deepEqual(await state(), linked, "missed once");
+  wa.polls = [p];
+  await read();
+  wa.polls = [];
+  await read();
+  assert.deepEqual(await state(), linked, "it was back in between");
+  wa.fail = new Error("offline");
+  await read();
+  assert.deepEqual(await state(), linked, "a failed read says nothing");
+  wa.fail = null;
+  await read();
+  assert.deepEqual(await state(), gone);
+
+  await fresh();
+  wa.polls = []; wa.from = 200;
+  await engine.run("POST", "sync", {});
+  assert.deepEqual(await state(), linked, "older than what was read");
+  wa.from = 0;
+  await engine.run("POST", "sync", {});
+  assert.deepEqual(await state(), gone);
+});
+
+test("votes are read sooner while someone is watching, but not while WhatsApp is failing", async () => {
+  const { engine, wa, settle, store } = await setup();
+  const visit = async (watched, age) => {
+    await store.update((db) => { db.doc.lastTry = Date.now() - age; });
+    const before = wa.connects;
+    await engine.publicScores(watched);
+    await settle();
+    return wa.connects - before;
+  };
+  assert.deepEqual([await visit(true, 30_000), await visit(false, 60_000), await visit(true, 60_000), await visit(false, 301_000)], [0, 0, 1, 1]);
+  wa.fail = new Error("offline");
+  assert.equal(await visit(true, 60_000), 1);
+  assert.deepEqual([await visit(true, 60_000), await visit(true, 301_000)], [0, 1]);
 });
 
 test("logging out deletes the login and keeps the votes", async () => {

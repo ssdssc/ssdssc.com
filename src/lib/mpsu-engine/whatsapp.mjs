@@ -154,19 +154,19 @@ function createClient(sock) {
     number: sock.user?.id?.split(/[:@]/)[0] ?? null,
     /**
      * Every poll in the channel with its votes, and a warning if the votes could not be read.
-     * complete: the whole channel was read, so a poll that is not listed is not there.
+     * from: the oldest message number that was read. A newer poll that is not listed is gone.
      */
     async readPolls(jid) {
       const replies = [];
       let before = null;
-      let complete = false;
+      let from = 0;
       for (let i = 0; i < MAX_PAGES; i++) {
         const reply = await messages(jid, before);
         replies.push(reply);
         const ids = collectIds(reply);
         const lowest = Math.min(...ids);
-        complete = ids.length < PAGE;
-        if (complete || lowest === before) break;
+        from = ids.length < PAGE ? 0 : lowest; // 0: read to the very first message
+        if (!from || lowest === before) break;
         before = lowest;
       }
       const ids = replies.flatMap((r) => collectIds(r));
@@ -177,7 +177,7 @@ function createClient(sock) {
         warning = `Vote counts were not read, so the last known ones are kept (${e.message}).`;
       }
       const polls = parsePolls(replies);
-      return { polls, complete, warning: warning ?? (polls.length ? null : "No polls found in this channel yet.") };
+      return { polls, from, warning: warning ?? (polls.length ? null : "No polls found in this channel yet.") };
     },
     async channels() {
       return parseChannels(await executeWMexQuery({ fetch_wamo_sub: false, fetch_status_metadata: false },

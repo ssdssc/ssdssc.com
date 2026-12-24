@@ -10,6 +10,7 @@ import { openDoc } from "./db.mjs";
  *   wa-login, ig-login  logins, encrypted
  */
 const SYNC_EVERY = 5 * 60_000;
+const WATCHED_EVERY = 45_000; // while someone has the leaderboard or the admin page open
 const TABLE = "mpsu_state";
 export class NotReady extends Error {}
 
@@ -43,14 +44,17 @@ export function createStore({ url, key, fetchImpl = fetch, igConfigured = false,
     return doc;
   }
 
-  /** When the public page should start the next read. Null means there is nothing to read. */
-  const nextSync = (doc) => {
+  /** When a visit should start the next read. Null means there is nothing to read. */
+  const nextSync = (doc, every) => {
     if (doc.settings.frozen || !((doc.wa.linked && doc.settings.waChannel) || igConfigured)) return null;
-    return Math.max(doc.lastTry + SYNC_EVERY, doc.lock?.until ?? 0);
+    return Math.max(doc.lastTry + every, doc.lock?.until ?? 0);
   };
 
   async function saveScores(db) {
-    const value = { rev: db.doc.rev, nextSync: nextSync(db.doc), scores: db.publicLeaderboard() };
+    const { wa } = db.doc;
+    // Only WhatsApp is worth the hurry, and not while it is failing.
+    const watched = nextSync(db.doc, wa.linked && !wa.error ? WATCHED_EVERY : SYNC_EVERY);
+    const value = { rev: db.doc.rev, nextSync: nextSync(db.doc, SYNC_EVERY), watchedSync: watched, scores: db.publicLeaderboard() };
     // Only ever replaced by a newer one, even if two changes finish out of order.
     const done = await rest("PATCH", `${TABLE}?key=eq.${prefix}scores&value->rev=lt.${value.rev}&select=key`, { value }, "return=representation");
     if (!done.length) await rest("POST", `${TABLE}?on_conflict=key`, { key: `${prefix}scores`, value }, "resolution=ignore-duplicates,return=minimal");
