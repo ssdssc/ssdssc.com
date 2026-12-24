@@ -146,13 +146,15 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
     }
   }
 
+  /** Returns the numbers of all polls in the channel, or null when it was not read to the end. */
   async function readVotes(work, client) {
     const channel = work.doc.settings.waChannel;
-    if (!channel) return;
-    const { polls, warning } = await client.readPolls(channel.jid);
+    if (!channel) return null;
+    const { polls, warning, complete } = await client.readPolls(channel.jid);
     polls.forEach(work.savePoll);
     work.applyPollVotes();
     Object.assign(work.doc.wa, { warning, lastSync: Date.now() });
+    return complete ? polls.map((p) => p.serverId) : null;
   }
   async function readChannels(work, client) {
     const channels = await client.channels();
@@ -270,8 +272,9 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
           db: work,
           send: (message) => client.send(jid, message),
           sync: async () => {
-            await readVotes(work, client);
+            const inChannel = await readVotes(work, client);
             if (work.doc.wa.warning?.startsWith("Vote counts")) throw new Error(work.doc.wa.warning);
+            return inChannel;
           },
           onProgress: (done, total) => show({ posting: { done, total } }),
           gapMs: () => 12_000 + Math.random() * 6000, // slow on purpose, but short enough for one run

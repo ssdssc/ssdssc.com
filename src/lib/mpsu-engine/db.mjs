@@ -72,6 +72,11 @@ export function openDoc(doc) {
     doc.polls = [];
     for (const u of doc.unions) Object.assign(u, { wa_server_id: null, wa_option: null, wa_votes: null });
   };
+  /** Forgets polls that were deleted in WhatsApp, with their votes. */
+  const removePolls = (serverIds) => {
+    doc.polls = doc.polls.filter((p) => !serverIds.includes(p.server_id));
+    for (const u of doc.unions) if (serverIds.includes(u.wa_server_id)) Object.assign(u, { wa_server_id: null, wa_option: null, wa_votes: null });
+  };
   /** Copies fresh vote counts from the polls onto the unions linked to them. */
   const applyPollVotes = () => {
     for (const u of doc.unions) {
@@ -117,7 +122,7 @@ export function openDoc(doc) {
 
   return {
     doc, history, settings, setSetting, listUnions, getUnion, addUnion, updateUnion, linkPost, getPoll, listPolls,
-    savePoll, clearPolls, applyPollVotes, takeSnapshots, jumps, liveRows, publicLeaderboard,
+    savePoll, clearPolls, removePolls, applyPollVotes, takeSnapshots, jumps, liveRows, publicLeaderboard,
   };
 }
 

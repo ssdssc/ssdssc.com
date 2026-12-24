@@ -55,7 +55,7 @@ test("nothing is posted if the school list changed after posting, or the channel
   const c = channel(db);
   await postUnionPolls({ db, ...c, ...fast });
   db.addUnion("Late School");
-  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /do not match the current list/);
+  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /are still in the channel/);
   assert.equal(c.posts.length, 2);
   const db2 = withUnions(3), posts = [];
   await assert.rejects(postUnionPolls({ db: db2, ...fast, send: async (m) => posts.push(m), sync: async () => { throw new Error("offline"); } }), /offline/);
@@ -66,8 +66,31 @@ test("older polls without numbers are never posted again beside new ones", async
   const c = channel(db, [{ name: "Most Popular Science Union of the Year. Choose 1 school.", values: names(3) }]);
   await c.sync();
   for (const u of db.listUnions()) db.updateUnion(u.id, { wa_server_id: "100", wa_option: u.name });
-  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /do not match the current list/);
+  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /are still in the channel/);
   assert.equal(c.posts.length, 1);
+});
+test("polls deleted in WhatsApp are forgotten and new ones are posted, but only when the channel is surely without them", async () => {
+  const old = { name: "Most Popular Science Union of the Year. Choose 1 school.", values: names(3) };
+  const start = async () => {
+    const db = withUnions(3);
+    await channel(db, [old]).sync();
+    for (const u of db.listUnions()) db.updateUnion(u.id, { wa_server_id: "100", wa_option: u.name, wa_votes: 5 });
+    const posts = [];
+    const read = () => posts.map((p, i) => { const serverId = String(200 + i); db.savePoll({ serverId, question: p.name, options: p.values.map((name) => ({ name, votes: 0 })), postedAt: 2 }); return serverId; });
+    return { db, posts, read, send: async (m) => { posts.push(m.poll); } };
+  };
+  const a = await start();
+  assert.equal(await postUnionPolls({ ...a, sync: async () => a.read(), ...fast }), 1);
+  assert.deepEqual(a.db.listPolls().map((p) => p.server_id), ["200"]);
+  assert.ok(a.db.listUnions().every((u) => u.wa_server_id === "200" && u.wa_votes === 0));
+
+  // Seen on the second look, or never sure: nothing is forgotten or posted.
+  for (const replies of [[[], ["100"]], [null, null]]) {
+    const b = await start();
+    await assert.rejects(postUnionPolls({ ...b, sync: async () => replies.shift(), ...fast }), /are still in the channel/);
+    assert.equal(b.posts.length, 0);
+    assert.ok(b.db.listUnions().every((u) => u.wa_votes === 5));
+  }
 });
 test("the poll WhatsApp gets is single choice and one our reader understands", async () => {
   const content = await generateWAMessageContent(pollMessage("Q", ["A", "B"]), {});

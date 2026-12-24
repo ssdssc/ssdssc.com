@@ -32,7 +32,8 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /**
  * Posts the school polls and links every union to its option. Polls already in
  * the channel are linked instead of posted again, so it is safe to run again
- * after an error. Stops at the first problem.
+ * after an error. Polls deleted in WhatsApp are forgotten first. Stops at the first problem.
+ * sync() returns the numbers of all polls in the channel, or null if it is not sure.
  */
 export async function postUnionPolls({ db, send, sync, onProgress = () => {}, gapMs = () => 20_000 + Math.random() * 20_000, settleMs = 3000 }) {
   const unions = db.listUnions().filter((u) => !u.hidden);
@@ -50,10 +51,19 @@ export async function postUnionPolls({ db, send, sync, onProgress = () => {}, ga
     return true;
   };
 
-  await sync(); // must succeed: without the current list we could post duplicates
+  // Must succeed: without the current list we could post duplicates.
+  const missing = async () => { const seen = await sync(); return seen ? db.listPolls().map((p) => p.server_id).filter((id) => !seen.includes(id)) : []; };
+  let gone = await missing();
+  if (gone.length) {
+    // Look twice, because forgetting a poll also drops its votes.
+    await sleep(settleMs);
+    const again = await missing();
+    gone = gone.filter((id) => again.includes(id));
+    db.removePolls(gone);
+  }
   const planned = new Set(plan.map((p) => find(p)?.server_id).filter(Boolean));
-  if (unions.some((u) => u.wa_server_id && !planned.has(u.wa_server_id))) {
-    throw new Error("Some unions are already linked to older polls that do not match the current list. Set them to Not linked, or make a new channel, before posting new polls.");
+  if (db.listUnions().some((u) => !u.hidden && u.wa_server_id && !planned.has(u.wa_server_id))) {
+    throw new Error("Some unions are already linked to older polls that are still in the channel. Delete those polls in WhatsApp, set the schools to Not linked, or make a new channel, before posting new polls.");
   }
   const todo = plan.filter((p) => !link(p));
   for (const [i, p] of todo.entries()) {

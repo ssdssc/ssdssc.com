@@ -43,10 +43,10 @@ function fakeWhatsApp() {
       await w.during();
       const out = await run({
         number: "94700000000",
-        readPolls: async () => ({ polls: structuredClone(w.polls), warning: w.polls.length ? null : "No polls found in this channel yet." }),
+        readPolls: async () => ({ polls: structuredClone(w.polls), complete: true, warning: w.polls.length ? null : "No polls found in this channel yet." }),
         channels: async () => [mine, other],
         createChannel: async (name) => ({ ...mine, jid: "3@newsletter", name }),
-        send: async (jid, { poll }) => { w.polls.push({ serverId: String(100 + w.polls.length), question: poll.name, postedAt: 1, options: poll.values.map((name) => ({ name, votes: 0 })) }); },
+        send: async (jid, { poll }) => { w.polls.push({ serverId: String((w.nextId ?? 100) + w.polls.length), question: poll.name, postedAt: 1, options: poll.values.map((name) => ({ name, votes: 0 })) }); },
         logout: async () => { w.loggedOut = true; },
       });
       await saveLogin({ creds: "secret-login", keys: {} });
@@ -197,6 +197,16 @@ test("posting makes the polls once, links every school, and needs an admin", asy
   await engine.run("POST", "whatsapp/union-polls", {});
   await settle();
   assert.equal(wa.polls.length, 2, "a second press posts nothing");
+  const oldIds = wa.polls.map((p) => p.serverId);
+  wa.polls = [];
+  await engine.run("POST", "sync", {});
+  assert.ok((await engine.adminData()).unions.every((u) => u.wa_server_id), "a normal read never drops votes");
+  wa.nextId = 300;
+  await engine.run("POST", "whatsapp/union-polls", {});
+  await settle();
+  data = await engine.adminData();
+  assert.deepEqual([wa.polls.length, data.polls.length, data.whatsapp.postError], [2, 2, null], "deleted polls are posted again");
+  assert.ok(data.unions.every((u) => u.wa_server_id && !oldIds.includes(u.wa_server_id)));
   await store.update((db) => { db.setSetting("waChannel", other); });
   await assert.rejects(engine.run("POST", "whatsapp/union-polls", {}), /not an admin/);
 });

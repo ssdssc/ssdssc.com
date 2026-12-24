@@ -246,7 +246,7 @@ export default function MpsuAdmin() {
   const postPolls = () => {
     const schools = unions.filter((u) => !u.hidden).length;
     const n = Math.ceil(schools / POLL_SIZE);
-    if (confirm(`Post ${schools} schools publicly in "${channel?.name}", in ${n} ${n === 1 ? "poll" : "polls"}? Polls cannot be edited afterwards, so check the names first.`)) {
+    if (confirm(`Post ${schools} schools publicly in "${channel?.name}", in ${n} ${n === 1 ? "poll" : "polls"}? Polls cannot be edited afterwards, so check the names first. If you deleted older polls in WhatsApp, their votes are removed from the leaderboard.`)) {
       send("POST", "whatsapp/union-polls", {}, "Posting has started");
     }
   };
