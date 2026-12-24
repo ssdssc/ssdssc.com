@@ -25,7 +25,6 @@ const ALLOWED: [string, RegExp][] = [
   ["PATCH", /^unions\/\d+$/],
   ["PATCH", /^settings$/],
   ["POST", /^sync$/],
-  ["POST", /^instagram\/followers$/],
   ["POST", /^whatsapp\/(connect|logout|channels|select|create|union-polls)$/],
 ];
 
@@ -169,7 +168,7 @@ export async function runCommand(request: Request, input: { method?: unknown; pa
   if (typeof method !== "string" || typeof path !== "string" || !ALLOWED.some(([m, p]) => m === method && p.test(path))) {
     return { status: 400, body: { error: "Unknown action" } };
   }
-  if (typeof body !== "object" || body === null || JSON.stringify(body).length > (path === "instagram/followers" ? 4_000_000 : 20_000)) {
+  if (typeof body !== "object" || body === null || JSON.stringify(body).length > 20_000) {
     return { status: 400, body: { error: "That is too much data" } };
   }
   // Whoever holds the WhatsApp connection has to do what needs WhatsApp.

@@ -43,8 +43,6 @@
 .scroll th { color: var(--muted); font-weight: 600; background: var(--surface); }
 .scroll select { width: 100%; min-width: 160px; max-width: 230px; }
 .scroll input.name { width: 100%; min-width: 190px; }
-.scroll input.count { width: 72px; }
-.scroll input.set { border-color: var(--gold); }
 .scroll button.tag { padding: 2px 0; border-color: transparent; background: none; color: var(--gold); font-size: .8rem; user-select: text; white-space: nowrap; }
 .off { opacity: .5; }
 .toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a2620; border: 1px solid var(--gold); border-radius: 8px; padding: 10px 16px; max-width: 90vw; }

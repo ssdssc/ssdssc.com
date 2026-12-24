@@ -105,11 +105,13 @@ test("votes go up and down, and each change is kept as history", async () => {
 });
 
 test("changes made at the same moment are all saved", async () => {
-  const { engine } = await setup();
+  const { engine, wa } = await setup();
+  wa.polls = [poll(["Ananda", 7], ["Nalanda", 8])];
+  await engine.run("POST", "sync", {});
   await Promise.all([
-    engine.run("PATCH", "unions/1", { override_likes: 7 }),
-    engine.run("PATCH", "unions/2", { override_likes: 8 }),
-    engine.run("PATCH", "settings", { weights: { votes: 1, likes: 2, comments: 2, shares: 1 } }),
+    link(engine, 1, "Ananda"),
+    link(engine, 2, "Nalanda"),
+    engine.run("PATCH", "settings", { weights: { votes: 2, likes: 1, comments: 2, shares: 1 } }),
     engine.run("POST", "unions", { name: "Zahira" }),
   ]);
   const { rows } = await engine.publicScores();
@@ -219,29 +221,13 @@ test("locked results stop reads, hidden scores show nothing, and typed votes are
   await assert.rejects(engine.run("POST", "sync", {}), /locked/);
   await engine.run("PATCH", "settings", { scoresVisible: false });
   assert.deepEqual(await engine.publicScores(), { hidden: true, final: false, rows: [] });
-  await assert.rejects(engine.run("PATCH", "unions/1", { override_votes: 9 }), /automatically/);
+  for (const m of ["votes", "likes", "comments", "shares"]) await assert.rejects(engine.run("PATCH", "unions/1", { [`override_${m}`]: 9 }), /automatically/);
 });
 
 test("a login saved with a replaced database key counts as not linked", async () => {
   const { store, fetchImpl } = await setup();
   assert.deepEqual(await store.getSecret("wa-login"), { creds: "secret-login", keys: {} });
   assert.equal(await createStore({ url: "https://db.test", key: "new-key", fetchImpl }).getSecret("wa-login"), null);
-});
-
-test("the follower list is stored encrypted, can be removed, and is refused when wrong or locked", async () => {
-  const { engine, store, rows } = await setup();
-  const save = (names) => engine.run("POST", "instagram/followers", { names });
-  await save(["fan.one", "fan_2", "fan.one"]);
-  assert.equal((await engine.adminData()).instagram.followers.count, 2);
-  assert.deepEqual(await store.getSecret("ig-followers"), ["fan.one", "fan_2"]);
-  assert.ok(![...rows.values()].some((v) => v.includes("fan.one")));
-  for (const wrong of [undefined, [], "fan", ["bad name"], [{}]]) await assert.rejects(save(wrong), /not a follower list/);
-  await engine.run("PATCH", "settings", { frozen: true });
-  await assert.rejects(save(["x"]), /locked/);
-  await engine.run("PATCH", "settings", { frozen: false });
-  await save(null);
-  assert.equal((await engine.adminData()).instagram.followers, null);
-  assert.equal(await store.getSecret("ig-followers"), null);
 });
 
 test("an update says so when Instagram could not be read", async () => {

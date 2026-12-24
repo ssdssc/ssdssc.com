@@ -8,7 +8,6 @@ import { openDoc } from "./db.mjs";
  *   scores         what the public page shows, so viewers never load the rest
  *   history:<time> one row for each time numbers changed
  *   wa-login, ig-login  logins, encrypted
- *   ig-followers   usernames of the uploaded follower list, encrypted
  */
 const SYNC_EVERY = 5 * 60_000;
 const TABLE = "mpsu_state";

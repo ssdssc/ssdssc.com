@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { WA_OFF, mergeWork, openDoc } from "./db.mjs";
-import { MAX_FOLLOWERS, isUsername } from "./followers.mjs";
 import { readInstagram } from "./instagram.mjs";
-import { METRICS, TYPED, effectiveMetrics, points } from "./scoring.mjs";
+import { METRICS, effectiveMetrics, points } from "./scoring.mjs";
 import { LoggedOut, withWhatsApp } from "./whatsapp.mjs";
 import { postUnionPolls } from "./whatsapp-post.mjs";
 
@@ -50,13 +49,7 @@ export function changeData(db, method, path, b) {
         Object.assign(out, { wa_server_id: server_id, wa_option: option, wa_votes: found.votes });
       } else Object.assign(out, { wa_server_id: null, wa_option: null, wa_votes: null });
     }
-    need(!("override_votes" in b), "WhatsApp votes are counted automatically and cannot be typed in");
-    for (const m of TYPED) {
-      const k = `override_${m}`;
-      if (!(k in b)) continue;
-      need(b[k] === null || isCount(b[k]), "Use a whole number, or leave it empty");
-      out[k] = b[k];
-    }
+    need(!Object.keys(b).some((k) => k.startsWith("override_")), "Votes, likes, comments and reshares are counted automatically and cannot be typed in");
     if ("ig_media_id" in b) {
       const post = b.ig_media_id ? db.doc.ig.posts.find((p) => p.id === b.ig_media_id) : null;
       need(!b.ig_media_id || post, "Instagram post not found");
@@ -175,7 +168,7 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
       const igDue = igToken && (force || Date.now() - (doc.ig.lastSync ?? 0) > INSTAGRAM_EVERY);
       await Promise.all([
         doc.wa.linked && doc.settings.waChannel ? whatsapp(work, (client) => readVotes(work, client)).catch(() => {}) : null,
-        igDue ? instagram(work, { envToken: igToken, logins: { get: () => store.getSecret("ig-login"), put: (v) => store.putSecret("ig-login", v) }, followers: () => store.getSecret("ig-followers") }) : null,
+        igDue ? instagram(work, { envToken: igToken, logins: { get: () => store.getSecret("ig-login"), put: (v) => store.putSecret("ig-login", v) } }) : null,
       ]);
     });
   }
@@ -312,20 +305,6 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
       return { ok: true };
     }
     switch (method === "POST" && path) {
-      case "instagram/followers": {
-        const { names } = body;
-        need(!(await store.load()).settings.frozen, "Results are locked. Unlock them first");
-        if (names === null) {
-          await store.update((db) => { Object.assign(db.doc.ig, { followers: null, followersCount: null }); });
-          await store.remove("ig-followers");
-          return { ok: true };
-        }
-        need(Array.isArray(names) && names.length && names.length <= MAX_FOLLOWERS && names.every(isUsername), "That is not a follower list");
-        const unique = [...new Set(names)];
-        await store.putSecret("ig-followers", unique);
-        await store.update((db) => { db.doc.ig.followers = { count: unique.length, at: Date.now() }; });
-        return { ok: true };
-      }
       case "whatsapp/connect": {
         const { wa } = await store.load();
         return wa.linked ? now((work) => whatsapp(work, (client) => readChannels(work, client))) : linkNumber();

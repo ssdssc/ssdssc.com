@@ -12,10 +12,8 @@ test("one comment per person, or all comments, depending on the rule", () => {
   assert.equal(effectiveMetrics(u, "unique").comments, 7);
   assert.equal(effectiveMetrics(u, "all").comments, 100);
 });
-test("a typed number wins, including zero", () => {
-  assert.equal(effectiveMetrics(union({ ig_likes: 50, override_likes: 0 })).likes, 0);
-  assert.equal(effectiveMetrics(union({ ig_likes: 50, override_likes: null })).likes, 50);
-  assert.equal(effectiveMetrics(union({ wa_votes: 50, override_votes: 9 })).votes, 50, "votes cannot be replaced");
+test("only collected numbers count, even if old data still has a typed one", () => {
+  assert.deepEqual(effectiveMetrics(union({ wa_votes: 50, ig_likes: 40, override_votes: 9, override_likes: 9 })), { votes: 50, likes: 40, comments: 0, shares: 0 });
 });
 test("ties share a rank and hidden unions are left out", () => {
   const rows = buildLeaderboard([
