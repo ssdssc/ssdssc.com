@@ -4,19 +4,24 @@ export const MAX_OPTIONS = 12; // WhatsApp's own limit for one poll
 /** Voters can choose one option only. */
 export const pollMessage = (question, options) => ({ poll: { name: question, values: options, selectableCount: 1 } });
 
-/** Splits the schools, in name order, into as few and as equal polls as possible. */
+/**
+ * Splits the schools, in name order, into as few and as equal polls as possible.
+ * Options are numbered through all polls ("13. Nalanda College"), so every school has its own number.
+ */
 export function planPolls(names) {
   const sorted = [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   if (sorted.length < 2) throw new Error("Add at least two unions first");
   if (new Set(sorted.map((n) => n.toLowerCase())).size < sorted.length) throw new Error("Two unions have the same name");
-  const long = sorted.find((n) => n.length > 100);
+  const label = (name, i) => `${i + 1}. ${name}`;
+  const long = sorted.find((n, i) => label(n, i).length > 100);
   if (long) throw new Error(`This name is too long for a poll: ${long}`);
   const count = Math.ceil(sorted.length / MAX_OPTIONS);
   const polls = [];
   for (let i = 0, start = 0; i < count; i++) {
     const size = Math.ceil((sorted.length - start) / (count - i));
     const part = count > 1 ? ` (poll ${i + 1} of ${count})` : "";
-    polls.push({ question: `Most Popular Science Union of the Year${part}. Choose 1 school.`, options: sorted.slice(start, start + size) });
+    const schools = sorted.slice(start, start + size);
+    polls.push({ question: `Most Popular Science Union of the Year${part}. Choose 1 school.`, schools, options: schools.map((n, j) => label(n, start + j)) });
     start += size;
   }
   return polls;
@@ -38,7 +43,8 @@ export async function postUnionPolls({ db, send, sync, onProgress = () => {}, ga
     const poll = find(p);
     if (!poll) return false;
     for (const u of unions) {
-      if (p.options.includes(u.name)) db.updateUnion(u.id, { wa_server_id: poll.server_id, wa_option: u.name, wa_votes: null });
+      const i = p.schools.indexOf(u.name);
+      if (i >= 0) db.updateUnion(u.id, { wa_server_id: poll.server_id, wa_option: p.options[i], wa_votes: null });
     }
     db.applyPollVotes();
     return true;
@@ -47,7 +53,7 @@ export async function postUnionPolls({ db, send, sync, onProgress = () => {}, ga
   await sync(); // must succeed: without the current list we could post duplicates
   const planned = new Set(plan.map((p) => find(p)?.server_id).filter(Boolean));
   if (unions.some((u) => u.wa_server_id && !planned.has(u.wa_server_id))) {
-    throw new Error("Some unions are already linked to other polls, and the list of schools has changed. Set them to Not linked, or make a new channel, before posting new polls.");
+    throw new Error("Some unions are already linked to older polls that do not match the current list. Set them to Not linked, or make a new channel, before posting new polls.");
   }
   const todo = plan.filter((p) => !link(p));
   for (const [i, p] of todo.entries()) {

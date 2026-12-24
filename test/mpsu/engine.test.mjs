@@ -193,7 +193,7 @@ test("posting makes the polls once, links every school, and needs an admin", asy
   await settle();
   let data = await engine.adminData();
   assert.deepEqual([wa.polls.length, data.whatsapp.posting, data.whatsapp.postError], [2, null, null]);
-  assert.ok(data.unions.every((u) => u.wa_option === u.name && u.wa_votes === 0));
+  assert.ok(data.unions.every((u) => u.wa_option.replace(/^\d+\. /, "") === u.name && u.wa_votes === 0));
   await engine.run("POST", "whatsapp/union-polls", {});
   await settle();
   assert.equal(wa.polls.length, 2, "a second press posts nothing");

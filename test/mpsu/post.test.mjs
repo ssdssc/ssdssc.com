@@ -21,7 +21,9 @@ test("schools are split evenly, never more than 12 in a poll, none lost", () => 
   for (const [n, sizes] of [[2, [2]], [12, [12]], [13, [7, 6]], [24, [12, 12]], [25, [9, 8, 8]], [30, [10, 10, 10]]]) {
     const plan = planPolls(names(n));
     assert.deepEqual(plan.map((p) => p.options.length), sizes);
-    assert.deepEqual(plan.flatMap((p) => p.options).sort(), names(n).sort());
+    const options = plan.flatMap((p) => p.options);
+    assert.deepEqual(options.map((o) => Number(o.split(". ")[0])), names(n).map((_, i) => i + 1), "numbers go on through all polls");
+    assert.deepEqual(options.map((o) => o.replace(/^\d+\. /, "")).sort(), names(n).sort());
   }
   assert.throws(() => planPolls(["A"]), /at least two/);
   assert.throws(() => planPolls(["A", "a"]), /same name/);
@@ -33,7 +35,8 @@ test("every union is linked to its own option, and a second run posts nothing", 
   assert.ok(c.posts.every((p) => p.selectableCount === 1));
   for (const u of db.listUnions()) {
     const p = c.posts[Number(u.wa_server_id) - 100];
-    assert.equal(p.values[u.wa_votes], u.name);
+    assert.equal(p.values[u.wa_votes], u.wa_option);
+    assert.equal(u.wa_option.replace(/^\d+\. /, ""), u.name);
   }
   assert.equal(await postUnionPolls({ db, ...c, ...fast }), 0);
   assert.equal(c.posts.length, 2);
@@ -52,11 +55,19 @@ test("nothing is posted if the school list changed after posting, or the channel
   const c = channel(db);
   await postUnionPolls({ db, ...c, ...fast });
   db.addUnion("Late School");
-  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /list of schools has changed/);
+  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /do not match the current list/);
   assert.equal(c.posts.length, 2);
   const db2 = withUnions(3), posts = [];
   await assert.rejects(postUnionPolls({ db: db2, ...fast, send: async (m) => posts.push(m), sync: async () => { throw new Error("offline"); } }), /offline/);
   assert.equal(posts.length, 0);
+});
+test("older polls without numbers are never posted again beside new ones", async () => {
+  const db = withUnions(3);
+  const c = channel(db, [{ name: "Most Popular Science Union of the Year. Choose 1 school.", values: names(3) }]);
+  await c.sync();
+  for (const u of db.listUnions()) db.updateUnion(u.id, { wa_server_id: "100", wa_option: u.name });
+  await assert.rejects(postUnionPolls({ db, ...c, ...fast }), /do not match the current list/);
+  assert.equal(c.posts.length, 1);
 });
 test("the poll WhatsApp gets is single choice and one our reader understands", async () => {
   const content = await generateWAMessageContent(pollMessage("Q", ["A", "B"]), {});
