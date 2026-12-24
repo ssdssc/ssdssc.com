@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
 import { matchPosts } from "./hashtags.mjs";
 
-/** Official Instagram API (Instagram Login). Reads only your own account's posts. */
-const HOST = "https://graph.instagram.com";
+/**
+ * Official Instagram API. Reads only your own account's posts. Two kinds of token work:
+ * Meta's newer "Unified login" (starts with EAA) and the older "Instagram login".
+ */
+const UNIFIED = "https://graph.facebook.com";
+const INSTAGRAM = "https://graph.instagram.com";
 const VERSION = "v27.0";
 const REFRESH_AFTER = 7 * 24 * 3600_000; // tokens last 60 days; renew weekly
 
@@ -19,10 +23,12 @@ export function countCommenters(comments, ownUsername) {
 /** Reads all numbers into db. logins keeps the renewed token: { get(), put(value) }. */
 export async function readInstagram(db, { envToken, logins, fetchImpl = fetch }) {
   const status = db.doc.ig;
+  const unified = envToken.startsWith("EAA");
+  const HOST = unified ? UNIFIED : INSTAGRAM;
   const warnings = [];
   const from = createHash("sha256").update(envToken).digest("hex");
   // A renewed token is ignored once the settings hold a different one.
-  const kept = await logins.get();
+  const kept = unified ? null : await logins.get();
   let login = kept?.from === from ? kept : null;
 
   async function call(path, params = {}) {
@@ -49,15 +55,24 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
 
   try {
     try {
-      if (!login) await logins.put((login = { from, token: envToken, at: Date.now() })); // a new token cannot be renewed for 24 hours
+      if (unified) { /* its lifetime is set in Meta, and it cannot be renewed here */ }
+      else if (!login) await logins.put((login = { from, token: envToken, at: Date.now() })); // a new token cannot be renewed for 24 hours
       else if (Date.now() - login.at > REFRESH_AFTER) {
         const r = await call("refresh_access_token", { grant_type: "ig_refresh_token" });
         if (r.access_token) await logins.put((login = { from, token: r.access_token, at: Date.now() }));
       }
     } catch (e) { warnings.push(`Could not renew the access token: ${e.message}`); }
 
-    status.account = (await api("me", { fields: "user_id,username" })).username;
-    const posts = (await all("me/media", { fields: "id,caption,permalink,timestamp,like_count,comments_count", limit: "50" }, 4)).items;
+    let account = "me";
+    if (unified) {
+      // With this login "me" is a system user, so the Instagram account has to be looked up.
+      const accounts = (await api("me/assigned_instagram_accounts", { fields: "id,username" })).data ?? [];
+      if (!accounts.length) throw new Error("This token is not connected to an Instagram account");
+      if (accounts.length > 1) warnings.push(`The token covers ${accounts.length} Instagram accounts; only ${accounts[0].username} is read`);
+      account = accounts[0].id;
+      status.account = accounts[0].username;
+    } else status.account = (await api("me", { fields: "user_id,username" })).username;
+    const posts = (await all(`${account}/media`, { fields: "id,caption,permalink,timestamp,like_count,comments_count", limit: "50" }, 4)).items;
     status.posts = posts.map((p) => ({ id: p.id, permalink: p.permalink, caption: (p.caption || "(no caption)").slice(0, 80) }));
 
     const matched = matchPosts(db.listUnions(), posts);
