@@ -15,11 +15,11 @@ export const WA_OFF = {
   state: "off", linked: false, qr: null, number: null, channels: [], error: null, warning: null,
   postError: null, posting: null, lastSync: null,
 };
-const IG_OFF = { account: null, lastSync: null, error: null, warning: null, posts: [] };
+const IG_OFF = { account: null, lastSync: null, error: null, warning: null, posts: [], followers: null, followersCount: null }; // followers: { count, at } of the uploaded list
 const UNION = {
   logo_url: null, hidden: 0, hashtag: null, ig_media_id: null, ig_permalink: null, ig_by_hand: 0,
   wa_server_id: null, wa_option: null, wa_votes: null, ig_likes: null, ig_comments: null, ig_commenters: null,
-  ig_shares: null, override_likes: null, override_comments: null, override_shares: null,
+  ig_counted: null, ig_list_at: null, ig_shares: null, override_likes: null, override_comments: null, override_shares: null,
 };
 
 export const emptyDoc = () => ({ rev: 0, nextId: 1, changedAt: null, lastTry: 0, settings: {}, unions: [], polls: [], recent: [], wa: { ...WA_OFF }, ig: { ...IG_OFF }, lock: null });
@@ -56,7 +56,7 @@ export function openDoc(doc) {
   /** Links a post, or none. The old post's numbers never carry over to the new one. */
   const linkPost = (id, post, byHand) => updateUnion(id, {
     ig_media_id: post?.id ?? null, ig_permalink: post?.permalink ?? null, ig_by_hand: post && byHand ? 1 : 0,
-    ig_likes: null, ig_comments: null, ig_commenters: null, ig_shares: null,
+    ig_likes: null, ig_comments: null, ig_commenters: null, ig_counted: null, ig_list_at: null, ig_shares: null,
   });
 
   const getPoll = (serverId) => structuredClone(doc.polls.find((p) => p.server_id === serverId));

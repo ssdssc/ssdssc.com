@@ -10,18 +10,22 @@ const INSTAGRAM = "https://graph.instagram.com";
 const VERSION = "v27.0";
 const REFRESH_AFTER = 7 * 24 * 3600_000; // tokens last 60 days; renew weekly
 
-/** People who commented, once each. The account's own replies do not count. */
-export function countCommenters(comments, ownUsername) {
-  const people = new Set();
-  for (const c of comments) {
-    const who = c.from?.username || c.username;
-    if (who && who.toLowerCase() !== ownUsername?.toLowerCase()) people.add(who.toLowerCase());
-  }
-  return people.size;
+const authorOf = (c) => (c.from?.username || c.username || "").toLowerCase();
+
+/**
+ * People who commented, once each, and how many comments they wrote. The account's own
+ * replies do not count. With a follower list, only the people on it count.
+ */
+export function countComments(comments, ownUsername, followers = null) {
+  const names = comments.map(authorOf).filter((n) => n && n !== ownUsername?.toLowerCase() && (!followers || followers.has(n)));
+  return { people: new Set(names).size, comments: names.length };
 }
 
-/** Reads all numbers into db. logins keeps the renewed token: { get(), put(value) }. */
-export async function readInstagram(db, { envToken, logins, fetchImpl = fetch }) {
+/**
+ * Reads all numbers into db. logins keeps the renewed token: { get(), put(value) }.
+ * followers() gives the uploaded usernames; it is only asked when comments are counted.
+ */
+export async function readInstagram(db, { envToken, logins, followers = async () => null, fetchImpl = fetch }) {
   const status = db.doc.ig;
   const unified = envToken.startsWith("EAA");
   const HOST = unified ? UNIFIED : INSTAGRAM;
@@ -75,6 +79,22 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
     const posts = (await all(`${account}/media`, { fields: "id,caption,permalink,timestamp,like_count,comments_count", limit: "50" }, 4)).items;
     status.posts = posts.map((p) => ({ id: p.id, permalink: p.permalink, caption: (p.caption || "(no caption)").slice(0, 80) }));
 
+    const listAt = status.followers?.at ?? null;
+    let list; // loaded once, and only when needed
+    const loadList = async () => {
+      if (list === undefined) list = listAt == null ? null : new Set((await followers()) ?? []);
+      if (list && !list.size) throw new Error("the follower list could not be opened, upload it again");
+      return list;
+    };
+    if (listAt != null) {
+      try {
+        status.followersCount = (await api(account, { fields: "followers_count" })).followers_count ?? null;
+        if (status.followers.count < status.followersCount * 0.9) {
+          warnings.push(`The follower list has ${status.followers.count} of ${status.followersCount} followers: upload a new, complete one`);
+        }
+      } catch { /* only used for this hint */ }
+    }
+
     const matched = matchPosts(db.listUnions(), posts);
     for (const { id, post } of matched.changes) db.linkPost(id, post, false);
     warnings.push(...matched.warnings);
@@ -94,15 +114,21 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
         if (value != null) fields.ig_shares = value;
       } catch (e) { warnings.push(`${u.name}: shares not read (${e.message})`); }
 
-      // Reading every comment is the slow part, so only do it when the count moved.
-      if (post.comments_count != null && (post.comments_count !== u.ig_comments || u.ig_commenters == null)) {
+      // Reading every comment is the slow part, so only do it when the count or the follower list changed.
+      if (post.comments_count != null && (post.comments_count !== u.ig_comments || u.ig_commenters == null || (u.ig_list_at ?? null) !== listAt)) {
         try {
+          const allowed = await loadList();
           const { items, complete } = await all(`${u.ig_media_id}/comments`, { fields: "id,username,from", limit: "50" }, 100);
           if (post.comments_count > 0 && !items.length) {
             warnings.push(`${u.name}: Instagram reports ${post.comments_count} comments but did not list them, so people cannot be counted`);
+          } else if (items.length && !items.some(authorOf)) {
+            warnings.push(`${u.name}: Instagram did not say who wrote the comments, so people cannot be counted`);
           } else {
             if (!complete) warnings.push(`${u.name}: too many comments to read them all`);
-            fields.ig_commenters = countCommenters(items, status.account);
+            const counted = countComments(items, status.account, allowed);
+            fields.ig_commenters = counted.people;
+            fields.ig_counted = allowed ? counted.comments : null;
+            fields.ig_list_at = listAt;
             fields.ig_comments = post.comments_count;
           }
         } catch (e) { warnings.push(`${u.name}: comments not read (${e.message})`); }

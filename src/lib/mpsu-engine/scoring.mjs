@@ -9,12 +9,13 @@ export const TYPED = ["likes", "comments", "shares"];
  * The numbers that count for a union. A typed Instagram number always wins over
  * the collected one.
  * commentMode "unique": one comment per person per post. "all": every comment.
+ * With a follower list, ig_commenters and ig_counted hold followers' comments only.
  */
 export function effectiveMetrics(union, commentMode = "unique") {
   const collected = {
     votes: union.wa_votes,
     likes: union.ig_likes,
-    comments: commentMode === "all" ? union.ig_comments : union.ig_commenters,
+    comments: commentMode === "all" ? (union.ig_counted ?? union.ig_comments) : union.ig_commenters,
     shares: union.ig_shares,
   };
   const out = {};

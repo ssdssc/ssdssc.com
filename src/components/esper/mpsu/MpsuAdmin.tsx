@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { parseFollowers } from "@/lib/mpsu-engine/followers.mjs";
 import styles from "./MpsuAdmin.module.css";
 
 type Metric = "votes" | "likes" | "comments" | "shares";
@@ -59,7 +60,7 @@ interface AdminData {
     posting: { done: number; total: number } | null;
     channels: Channel[];
   };
-  instagram: { configured: boolean; account: string | null; lastSync: number | null; error: string | null; warning: string | null };
+  instagram: { configured: boolean; account: string | null; lastSync: number | null; error: string | null; warning: string | null; followers?: { count: number; at: number } | null };
 }
 
 const API = "/api/esper/mpsu";
@@ -260,6 +261,21 @@ export default function MpsuAdmin() {
       send("POST", "whatsapp/logout", {}, "WhatsApp logged out");
     }
   };
+  // Comments are recounted straight away, so the page does not show old numbers.
+  const saveFollowers = async (names: string[] | null, done: string) => {
+    if (await send("POST", "instagram/followers", { names }, "Saved. Counting the comments again")) await send("POST", "sync", {}, done);
+  };
+  const uploadFollowers = async (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])];
+    try {
+      const lists = await Promise.all(files.map(async (f) => parseFollowers(f.name, await f.text())));
+      const names = [...new Set(lists.flat())];
+      if (names.length) await saveFollowers(names, `${names.length.toLocaleString("en-US")} followers saved and comments counted`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "The file could not be read");
+    }
+    input.value = "";
+  };
   const saveWeights = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -396,6 +412,21 @@ export default function MpsuAdmin() {
           </p>
           {ig.error && <p className={styles.error}>{ig.error}</p>}
           {ig.warning && <p className={styles.warn}>{ig.warning}</p>}
+          {ig.configured && (
+            <>
+              <p>
+                {ig.followers
+                  ? `Comments count only from the ${ig.followers.count.toLocaleString("en-US")} followers in the list of ${when(ig.followers.at)}. Newer followers count after you upload a new list.`
+                  : "Comments count from everyone. Upload your follower list to count only followers."}
+              </p>
+              <label htmlFor="mpsu-followers">Follower list (followers_1.json, and followers_2.json if there is one)</label>
+              <input id="mpsu-followers" type="file" multiple accept=".json,.html" disabled={busy || !!s.frozen} onChange={(e) => uploadFollowers(e.currentTarget)} />
+              <p className={styles.muted}>In Instagram, open Accounts Centre &gt; Your information and permissions &gt; Export your information. Choose Followers and following, All time and JSON. Unzip the file you get. Likes and reshares always count from everyone.</p>
+              {ig.followers && (
+                <button disabled={busy || !!s.frozen} onClick={() => { if (confirm("Delete the follower list and count comments from everyone?")) saveFollowers(null, "Comments count from everyone"); }}>Count everyone</button>
+              )}
+            </>
+          )}
         </Panel>
 
         <Panel title="Points">

@@ -227,3 +227,26 @@ test("a login saved with a replaced database key counts as not linked", async ()
   assert.deepEqual(await store.getSecret("wa-login"), { creds: "secret-login", keys: {} });
   assert.equal(await createStore({ url: "https://db.test", key: "new-key", fetchImpl }).getSecret("wa-login"), null);
 });
+
+test("the follower list is stored encrypted, can be removed, and is refused when wrong or locked", async () => {
+  const { engine, store, rows } = await setup();
+  const save = (names) => engine.run("POST", "instagram/followers", { names });
+  await save(["fan.one", "fan_2", "fan.one"]);
+  assert.equal((await engine.adminData()).instagram.followers.count, 2);
+  assert.deepEqual(await store.getSecret("ig-followers"), ["fan.one", "fan_2"]);
+  assert.ok(![...rows.values()].some((v) => v.includes("fan.one")));
+  for (const wrong of [undefined, [], "fan", ["bad name"], [{}]]) await assert.rejects(save(wrong), /not a follower list/);
+  await engine.run("PATCH", "settings", { frozen: true });
+  await assert.rejects(save(["x"]), /locked/);
+  await engine.run("PATCH", "settings", { frozen: false });
+  await save(null);
+  assert.equal((await engine.adminData()).instagram.followers, null);
+  assert.equal(await store.getSecret("ig-followers"), null);
+});
+
+test("an update says so when Instagram could not be read", async () => {
+  const { store } = await setup({ linked: false });
+  const instagram = async (work) => { work.doc.ig.error = "token refused"; };
+  const engine = createEngine({ store, igToken: "EAAtest", instagram, later: () => {} });
+  await assert.rejects(engine.run("POST", "sync", {}), /Instagram could not be read: token refused/);
+});
