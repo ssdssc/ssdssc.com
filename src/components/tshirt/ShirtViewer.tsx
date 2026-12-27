@@ -9,12 +9,17 @@ const VIEWS = { Front: [0, 0, 0.4], Side: [-90, 0, 0.4], Back: [180, 0, 0.4], Co
 type View = keyof typeof VIEWS;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-/** The Blender shirt (E:\ssdssc\tshirt). Drag to turn it. The picture stays if 3D cannot start. */
-export default function ShirtViewer() {
+/** The Blender shirt (E:\ssdssc\tshirt). Drag to turn it. The picture stays if 3D cannot start.
+ *  still: hold it in place, so the opening animation has the phone to itself. onSettled: it is drawn, or cannot be. */
+export default function ShirtViewer({ still, onSettled }: { still: boolean; onSettled: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const goTo = useRef<(v: View) => void>(() => {});
+  const held = useRef(still);
+  const wake = useRef(() => {});
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View | null>("Front");
+
+  useEffect(() => { held.current = still; if (!still) wake.current(); }, [still]);
 
   useEffect(() => {
     const el = box.current!;
@@ -66,7 +71,7 @@ export default function ShirtViewer() {
 
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       let angle = 0, aim = 0, zoom = 0, zoomAim = 0, height = 0.4, heightAim = 0.4, idle = !calm, visible = true, frame = 0, then = 0;
-      const start = performance.now();
+      let start = performance.now();
       const draw = (now: number) => {
         frame = 0;
         const dt = Math.min(0.05, (now - then) / 1000);
@@ -82,8 +87,9 @@ export default function ShirtViewer() {
         renderer.render(scene, camera);
         if (idle || Math.abs(aim - angle) + Math.abs(zoomAim - zoom) > 0.01) go();
       };
-      const go = () => { if (!frame && visible) frame = requestAnimationFrame(draw); };
+      const go = () => { if (!frame && visible && !held.current) frame = requestAnimationFrame(draw); };
 
+      wake.current = () => { start = then = performance.now(); go(); };
       goTo.current = (v) => {
         idle = false;
         const [deg, close, look] = VIEWS[v];
@@ -92,10 +98,10 @@ export default function ShirtViewer() {
         heightAim = look;
         go();
       };
-      let held: { x: number; aim: number } | null = null;
-      const down = (e: PointerEvent) => { idle = false; aim = angle; held = { x: e.clientX, aim }; canvas.setPointerCapture(e.pointerId); };
-      const move = (e: PointerEvent) => { if (held) { aim = held.aim + (e.clientX - held.x) * 0.55; setView(null); go(); } };
-      const up = () => { held = null; };
+      let grip: { x: number; aim: number } | null = null;
+      const down = (e: PointerEvent) => { idle = false; aim = angle; grip = { x: e.clientX, aim }; canvas.setPointerCapture(e.pointerId); };
+      const move = (e: PointerEvent) => { if (grip) { aim = grip.aim + (e.clientX - grip.x) * 0.55; setView(null); go(); } };
+      const up = () => { grip = null; };
       canvas.addEventListener("pointerdown", down);
       canvas.addEventListener("pointermove", move);
       canvas.addEventListener("pointerup", up);
@@ -112,10 +118,11 @@ export default function ShirtViewer() {
       const seen = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) go(); });
       seen.observe(el);
       setReady(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(onSettled, 150))); // drawn once by then
       cleanUp = () => { cancelAnimationFrame(frame); size.disconnect(); seen.disconnect(); renderer.dispose(); canvas.remove(); };
-    })().catch((e) => console.warn("3D view not available:", e));
+    })().catch((e) => { console.warn("3D view not available:", e); onSettled(); });
     return () => { stopped = true; cleanUp(); };
-  }, []);
+  }, [onSettled]);
 
   return (
     <div className={styles.viewer}>

@@ -4,14 +4,21 @@
 .page :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .page button, .page input, .page select { font: inherit; color: inherit; }
 
-/* Opening: a gold strip crosses the black screen, then opens until it is the page itself. */
-.opening { position: absolute; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: 10; background: #000; pointer-events: none; animation: leave .45s 2.35s ease-out both; }
-.strip { height: 100%; display: grid; place-items: center; background: var(--gold); animation: cross .65s .35s cubic-bezier(.7, 0, .2, 1) both, open .7s 1.75s cubic-bezier(.75, 0, .2, 1) forwards; }
-.strip span { font: 400 min(20vw, 26vh) / 1 "Anton", Impact, sans-serif; text-transform: uppercase; white-space: nowrap; animation: word .5s .75s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes cross { from { clip-path: inset(32% 100% 32% 0); } to { clip-path: inset(32% 0 32% 0); } }
-@keyframes open { from { clip-path: inset(32% 0 32% 0); } to { clip-path: inset(0); } }
-@keyframes word { from { opacity: 0; transform: translateX(-6vw); } to { opacity: 1; transform: none; } }
+/* Opening: black until the page has loaded (data-play), then a gold strip crosses the screen and grows until it is the page.
+   Only transform and opacity move, so phones keep it smooth. It goes on below the screen (--under), because phones show
+   the page behind their see-through bottom bar. If the page's script never runs, the black leaves by itself after 7 seconds. */
+.opening { position: absolute; inset: 0 0 auto; --tall: 100vh; --under: 200px; height: calc(var(--tall) + var(--under)); z-index: 10; overflow: hidden; background: #000; touch-action: none; animation: give-up .5s 7s both; }
+@supports (height: 100lvh) { .opening { --tall: 100lvh; } }
+.strip { position: absolute; inset: calc(var(--tall) * .32) 0 auto; height: calc(var(--tall) * .36); background: var(--gold); transform: translateX(-101%); will-change: transform; }
+.opening span { position: absolute; inset: 0 0 auto; height: var(--tall); display: grid; place-items: center; opacity: 0; will-change: transform, opacity; font: 400 min(20vw, 26vh) / 1 "Anton", Impact, sans-serif; text-transform: uppercase; white-space: nowrap; }
+.opening[data-play] { animation: leave .6s 2.7s ease-in-out both; }
+.opening[data-play] .strip { animation: cross .9s .1s cubic-bezier(.65, 0, .15, 1) both, grow .9s 1.95s cubic-bezier(.7, 0, .3, 1) forwards; }
+.opening[data-play] span { animation: word .8s .55s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes cross { from { transform: translateX(-101%); } to { transform: none; } }
+@keyframes grow { from { transform: none; } to { transform: scaleY(5); } }
+@keyframes word { from { opacity: 0; transform: translateX(-8vw); } to { opacity: 1; transform: none; } }
 @keyframes leave { to { opacity: 0; visibility: hidden; } }
+@keyframes give-up { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .opening { display: none; } }
 
 .hero { min-height: 100svh; display: grid; align-items: center; max-width: 1360px; margin: 0 auto; padding: 24px 20px 40px; }
@@ -23,7 +30,8 @@
 .price { order: 4; }
 .lead { order: 5; margin-top: 14px; max-width: 36ch; }
 .hero .main { order: 6; margin-top: 22px; }
-.price strong { display: block; font: 600 2.75rem / 1.1 "Instrument Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.price strong { display: block; margin-bottom: 4px; font: 400 clamp(2.75rem, 15vw, 3.5rem) / 1.15 "Anton", Impact, sans-serif; letter-spacing: .01em; }
+.price s { font: 400 1.25rem / 1 "DM Sans", sans-serif; letter-spacing: 0; white-space: nowrap; text-decoration-thickness: 2px; }
 
 .stage { position: relative; height: min(112vw, 56svh); cursor: grab; }
 .stage:active { cursor: grabbing; }

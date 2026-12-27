@@ -56,9 +56,9 @@ async function withSlip<T>(db: Database, slip: File, save: (path: string) => Pro
   }
 }
 
-/** How many shirts are still left at the early price. */
+/** How many shirts are still left at the early price. Only orders paid now by bank use one up. */
 export async function earlyLeft(): Promise<number> {
-  const { count, error } = await database().from("tshirt_orders").select("order_no", { count: "exact", head: true }).neq("status", "cancelled");
+  const { count, error } = await database().from("tshirt_orders").select("order_no", { count: "exact", head: true }).eq("pay_now", true).neq("status", "cancelled");
   if (error || count === null) throw new Error(`Could not count orders: ${error?.message}`);
   return Math.max(0, TSHIRT.earlyCount - count);
 }
@@ -70,6 +70,7 @@ export async function placeOrder(form: FormData): Promise<{ orderNo: number; pri
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new OrderError("Reload the page and try again.");
   const grade = Number(form.get("grade"));
   const size = String(form.get("size") ?? "");
+  const payNow = form.get("pay") === "now";
   const order = {
     p_request: requestId,
     p_name: text(form, "name", "full name", 120),
@@ -80,12 +81,11 @@ export async function placeOrder(form: FormData): Promise<{ orderNo: number; pri
     p_size: size,
     p_expected: Number(form.get("price")) || 0,
     p_early_price: TSHIRT.earlyPrice,
-    p_early_count: TSHIRT.earlyCount,
+    p_early_count: payNow ? TSHIRT.earlyCount : 0, // the early price is only for paying now
     p_price: TSHIRT.price,
   };
   if (!GRADES.includes(grade)) throw new OrderError("Choose your grade.");
   if (!TSHIRT.sizes.includes(size)) throw new OrderError("Choose a size.");
-  const payNow = form.get("pay") === "now";
   if (payNow && !TSHIRT.bank) throw new OrderError("Bank transfer is not available yet. Choose to pay later.");
 
   const db = database();

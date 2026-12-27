@@ -57,9 +57,11 @@ export function BankDetails({ amount }: { amount: number }) {
 
 interface Done { orderNo: number; price: number; paid: boolean; size: string }
 
+/** price: what a shirt costs now for people who pay now. Paying later is always the normal price. */
 export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: number) => void }) {
   const requestId = useRef<string | null>(null);
   const [pay, setPay] = useState(TSHIRT.bank ? "now" : "later");
+  const cost = pay === "now" ? price : TSHIRT.price;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
@@ -70,7 +72,7 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
     const form = new FormData(e.currentTarget);
     requestId.current ??= newId(); // stays the same if the same order is sent again
     form.set("requestId", requestId.current);
-    form.set("price", String(price));
+    form.set("price", String(cost));
     setBusy(true);
     setError("");
     const answer = await send("/api/tshirt", form);
@@ -115,11 +117,11 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
         <div className={styles.pay}>
           <label data-off={!TSHIRT.bank || undefined}>
             <input type="radio" name="pay" value="now" checked={pay === "now"} disabled={!TSHIRT.bank} onChange={() => setPay("now")} />
-            <span><b>Pay now</b> {TSHIRT.bank ? "by bank transfer and add the slip. Best choice." : "by bank transfer. Bank details are coming soon."}</span>
+            <span><b>Pay now, {rupees(price)}</b> {price < TSHIRT.price && <><s aria-label={`instead of ${rupees(TSHIRT.price)}`}>{rupees(TSHIRT.price)}</s> </>}{TSHIRT.bank ? "by bank transfer and add the slip." : "by bank transfer. Bank details are coming soon."}</span>
           </label>
           <label>
             <input type="radio" name="pay" value="later" checked={pay === "later"} onChange={() => setPay("later")} />
-            <span><b>Pay later.</b> Send your details now and add the slip after you pay.</span>
+            <span><b>Pay later, {rupees(TSHIRT.price)}.</b> Send your details now and add the slip after you pay.</span>
           </label>
         </div>
       </fieldset>
@@ -131,7 +133,7 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
       )}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className={styles.trap} />
       {error && <p className={`${styles.error} ${styles.wide}`} role="alert">{error}</p>}
-      <button className={`${styles.main} ${styles.wide}`} disabled={busy}>{busy ? "Sending your order…" : `Place order, ${rupees(price)}`}</button>
+      <button className={`${styles.main} ${styles.wide}`} disabled={busy}>{busy ? "Sending your order…" : `Place order, ${rupees(cost)}`}</button>
       <p className={`${styles.small} ${styles.wide}`}>Your details are used only for this order. Only the Science Society can see them.</p>
     </form>
   );
