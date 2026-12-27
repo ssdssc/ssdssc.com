@@ -81,6 +81,17 @@
 .sizes label { position: relative; cursor: pointer; }
 .sizes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
 .sizes span { display: block; text-align: center; padding: 12px 4px; background: #fffaf0; border: 1.5px solid #6d5a25; border-radius: 6px; }
+.guide { margin-top: 18px; }
+.measure { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
+.measure svg { flex: none; width: 150px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.measure .arrow { stroke-width: 1.5; }
+.measure text { fill: var(--ink); stroke: none; font-size: 16px; }
+.measure p { margin: 0; font-size: .9375rem; max-width: 36ch; }
+.guide table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(.8125rem, 3.7vw, 1rem); font-variant-numeric: tabular-nums; }
+.guide th, .guide td { padding: 9px 0; text-align: center; font-weight: 400; }
+.guide tr > :first-child { text-align: left; width: 15%; }
+.guide tbody tr { border-top: 1px solid #c79a2a; }
+.guide [data-chosen] { background: var(--ink); color: var(--gold); }
 .sizes input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--gold); }
 .sizes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 .pay { display: grid; gap: 12px; }

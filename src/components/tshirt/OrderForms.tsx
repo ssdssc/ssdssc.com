@@ -55,12 +55,39 @@ export function BankDetails({ amount }: { amount: number }) {
   );
 }
 
+/** The measurements of every size, with the chosen one marked. */
+function SizeGuide({ chosen }: { chosen: string }) {
+  const mark = (name: string) => name === chosen || undefined;
+  return (
+    <div className={styles.guide}>
+      <div className={styles.measure}>
+        <svg viewBox="0 0 200 184" role="img" aria-label="Chest is measured from side to side under the sleeves, length from the shoulder beside the collar to the bottom">
+          <path d="M70 20 40 31 10 82l31 16 12-20v98h94V78l12 20 31-16-30-51-30-11" />
+          <path d="M75 11c15 6 35 6 50 0l9 23-24 11-10-12-10 12-24-11ZM100 33v33" />
+          <path className={styles.arrow} d="M58 102h84M64 97l-6 5 6 5M136 97l6 5-6 5M126 40v131M121 46l5-6 5 6M121 165l5 6 5-6" />
+          <text x="62" y="93">Chest</text>
+          <text x="119" y="142" textAnchor="end">Length</text>
+        </svg>
+        <p>Take a shirt that fits you, lay it flat and measure it, not your body. Sizes are in inches and can be 0.5 more or less.</p>
+      </div>
+      <table>
+        <thead><tr><td />{TSHIRT.sizes.map((s) => <th key={s.name} scope="col" data-chosen={mark(s.name)}>{s.name}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row">Chest</th>{TSHIRT.sizes.map((s) => <td key={s.name} data-chosen={mark(s.name)}>{s.chest}</td>)}</tr>
+          <tr><th scope="row">Length</th>{TSHIRT.sizes.map((s) => <td key={s.name} data-chosen={mark(s.name)}>{s.length}</td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 interface Done { orderNo: number; price: number; paid: boolean; size: string }
 
 /** price: what a shirt costs now for people who pay now. Paying later is always the normal price. */
 export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: number) => void }) {
   const requestId = useRef<string | null>(null);
   const [pay, setPay] = useState(TSHIRT.bank ? "now" : "later");
+  const [size, setSize] = useState("");
   const cost = pay === "now" ? price : TSHIRT.price;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +109,8 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
       return setError(answer.error);
     }
     requestId.current = null;
-    setDone({ orderNo: answer.orderNo!, price: answer.price!, paid: pay === "now", size: String(form.get("size")) });
+    setDone({ orderNo: answer.orderNo!, price: answer.price!, paid: pay === "now", size });
+    setSize("");
   }
 
   if (done) {
@@ -110,7 +138,8 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
       <label>Class<input name="class" required maxLength={30} /></label>
       <fieldset className={styles.wide}>
         <legend>Size</legend>
-        <div className={styles.sizes}>{TSHIRT.sizes.map((s) => <label key={s}><input type="radio" name="size" value={s} required /><span>{s}</span></label>)}</div>
+        <div className={styles.sizes}>{TSHIRT.sizes.map(({ name }) => <label key={name}><input type="radio" name="size" value={name} required checked={size === name} onChange={() => setSize(name)} /><span>{name}</span></label>)}</div>
+        <SizeGuide chosen={size} />
       </fieldset>
       <fieldset className={styles.wide}>
         <legend>Payment</legend>

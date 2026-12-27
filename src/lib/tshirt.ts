@@ -85,7 +85,7 @@ export async function placeOrder(form: FormData): Promise<{ orderNo: number; pri
     p_price: TSHIRT.price,
   };
   if (!GRADES.includes(grade)) throw new OrderError("Choose your grade.");
-  if (!TSHIRT.sizes.includes(size)) throw new OrderError("Choose a size.");
+  if (!TSHIRT.sizes.some((s) => s.name === size)) throw new OrderError("Choose a size.");
   if (payNow && !TSHIRT.bank) throw new OrderError("Bank transfer is not available yet. Choose to pay later.");
 
   const db = database();

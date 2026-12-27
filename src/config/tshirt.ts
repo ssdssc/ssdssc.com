@@ -6,7 +6,16 @@ export const TSHIRT = {
   earlyPrice: 2300,
   earlyCount: 25,
   price: 2500,
-  sizes: ["XS", "S", "M", "L", "XL", "XXL"],
+  /** From the maker's size chart: inches, measured on the finished shirt, may be 0.5 more or less. */
+  sizes: [
+    { name: "XS", chest: 18, length: 24.5 },
+    { name: "S", chest: 19, length: 25.5 },
+    { name: "M", chest: 20, length: 26.5 },
+    { name: "L", chest: 21, length: 27.5 },
+    { name: "XL", chest: 22, length: 28.5 },
+    { name: "2XL", chest: 23, length: 29.5 },
+    { name: "3XL", chest: 24, length: 30.5 },
+  ],
   /** Shown to people who pay by transfer. While this is null, only "pay later" can be chosen. */
   bank: { bank: "HNB Bank", branch: "Wellawatta", accountName: "G.T.G Perera", accountNumber: "009020965740" } as { bank: string; branch: string; accountName: string; accountNumber: string } | null,
 };
