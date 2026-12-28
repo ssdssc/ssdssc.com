@@ -2,7 +2,7 @@
 export const TSHIRT = {
   /** Set to false to stop taking orders. */
   open: true,
-  /** For the first earlyCount people who pay now by bank. Pay later is always the normal price. */
+  /** For the first earlyCount people who pay now by bank. Pay later and pay at school are always the normal price. */
   earlyPrice: 2300,
   earlyCount: 25,
   price: 2500,

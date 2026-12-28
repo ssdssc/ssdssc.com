@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { GRADES, SLIP_MAX_BYTES, SLIP_TYPES, TSHIRT } from "@/config/tshirt";
 import { normalizePhone } from "@/lib/ignitercRegistration.js";
@@ -71,6 +72,7 @@ export async function placeOrder(form: FormData): Promise<{ orderNo: number; pri
   const grade = Number(form.get("grade"));
   const size = String(form.get("size") ?? "");
   const payNow = form.get("pay") === "now";
+  const atSchool = form.get("pay") === "school";
   const order = {
     p_request: requestId,
     p_name: text(form, "name", "full name", 120),
@@ -96,6 +98,11 @@ export async function placeOrder(form: FormData): Promise<{ orderNo: number; pri
       throw new OrderError(`The price is now Rs. ${data.price_now.toLocaleString("en-US")}. Check it and send your order again.`, 409, { price: data.price_now });
     }
     if (data.repeated && path) await db.storage.from(BUCKET).remove([path]); // the first try already saved its slip
+    if (atSchool) {
+      // If this fails the person sends the same form again, which finds the same order.
+      const { error: failed } = await db.from("tshirt_orders").update({ pay_at_school: true }).eq("order_no", data.order_no);
+      if (failed) throw new Error(`Order ${data.order_no} not marked as pay at school: ${failed.message}`);
+    }
     return { orderNo: data.order_no as number, price: data.price as number };
   };
   return payNow ? withSlip(db, slipOf(form), save) : save(null);
@@ -118,6 +125,50 @@ export async function addSlip(form: FormData): Promise<{ orderNo: number }> {
     if (!saved.length) throw new OrderError("We already have a slip for this order.", 409);
     return { orderNo };
   });
+}
+
+/** Lets only the Google Sheet script in. TSHIRT_SHEET_KEY is the same secret on the server and in the sheet. */
+export function checkSheetKey(header: string | null) {
+  const key = process.env.TSHIRT_SHEET_KEY?.trim();
+  if (!key || key.length < 32) throw new OrderError("The sheet key is not set on the website yet.", 503);
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  if (!timingSafeEqual(hash(header ?? ""), hash(`Bearer ${key}`))) throw new OrderError("Wrong key.", 401);
+}
+
+const STATUS: Record<string, string> = { paid: "Paid", given: "Given", cancelled: "Cancelled" };
+
+/** Every order for the Google Sheet. Slip links work for one day; the sheet gets new ones all the time. */
+export async function allOrders() {
+  const db = database();
+  const rows: Record<string, string | number | boolean | null>[] = [];
+  for (let from = 0; ; from += 1000) { // the database gives at most 1000 rows at a time
+    const { data, error } = await db.from("tshirt_orders").select("*").order("order_no").range(from, from + 999);
+    if (error) throw new Error(`Orders not read: ${error.message}`);
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const links = new Map<string, string>();
+  const paths = rows.flatMap((r) => (r.slip_path ? [String(r.slip_path)] : []));
+  for (let i = 0; i < paths.length; i += 200) {
+    const { data, error } = await db.storage.from(BUCKET).createSignedUrls(paths.slice(i, i + 200), 86400);
+    if (error) throw new Error(`Slip links not made: ${error.message}`);
+    for (const link of data) if (link.path && link.signedUrl) links.set(link.path, link.signedUrl);
+  }
+  const time = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Colombo", dateStyle: "short", timeStyle: "short" });
+  return rows.map((r) => ({
+    orderNo: r.order_no,
+    time: time.format(new Date(String(r.created_at))),
+    name: r.full_name,
+    admission: r.admission_no,
+    grade: r.grade,
+    class: r.class,
+    phone: r.phone,
+    size: r.size,
+    price: r.price,
+    payment: r.pay_now ? "Pay now" : r.pay_at_school ? "Pay at school" : "Pay later",
+    status: STATUS[String(r.status)] ?? (r.slip_path ? "Slip to check" : "Not paid"),
+    slip: links.get(String(r.slip_path)) ?? "",
+  }));
 }
 
 /** Runs one request and turns problems into a clear answer. */

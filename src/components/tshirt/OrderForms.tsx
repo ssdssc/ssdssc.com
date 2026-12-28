@@ -81,12 +81,13 @@ function SizeGuide({ chosen }: { chosen: string }) {
   );
 }
 
-interface Done { orderNo: number; price: number; paid: boolean; size: string }
+type Pay = "now" | "later" | "school";
+interface Done { orderNo: number; price: number; pay: Pay; size: string }
 
-/** price: what a shirt costs now for people who pay now. Paying later is always the normal price. */
+/** price: what a shirt costs now for people who pay now. Paying later or at school is always the normal price. */
 export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: number) => void }) {
   const requestId = useRef<string | null>(null);
-  const [pay, setPay] = useState(TSHIRT.bank ? "now" : "later");
+  const [pay, setPay] = useState<Pay>(TSHIRT.bank ? "now" : "later");
   const [size, setSize] = useState("");
   const cost = pay === "now" ? price : TSHIRT.price;
   const [busy, setBusy] = useState(false);
@@ -109,7 +110,7 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
       return setError(answer.error);
     }
     requestId.current = null;
-    setDone({ orderNo: answer.orderNo!, price: answer.price!, paid: pay === "now", size });
+    setDone({ orderNo: answer.orderNo!, price: answer.price!, pay, size });
     setSize("");
   }
 
@@ -119,9 +120,9 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
         <p>Your order number</p>
         <strong>{done.orderNo}</strong>
         <p>Size {done.size}, {rupees(done.price)}. Take a screenshot of this number.</p>
-        {done.paid
-          ? <p>We have your slip and will check the payment.</p>
-          : <p>Not paid yet. {TSHIRT.bank ? "Transfer the money, then add your slip below with this order number." : "Bank details will be shown on this page. Then add your slip below with this order number."}</p>}
+        {done.pay === "now" && <p>We have your slip and will check the payment.</p>}
+        {done.pay === "school" && <p>Pay {rupees(done.price)} at school when you collect your T-shirt.</p>}
+        {done.pay === "later" && <p>Not paid yet. {TSHIRT.bank ? "Transfer the money, then add your slip below with this order number." : "Bank details will be shown on this page. Then add your slip below with this order number."}</p>}
         <button type="button" className={styles.second} onClick={() => setDone(null)}>Order another shirt</button>
       </div>
     );
@@ -151,6 +152,10 @@ export function OrderForm({ price, onPrice }: { price: number; onPrice: (price: 
           <label>
             <input type="radio" name="pay" value="later" checked={pay === "later"} onChange={() => setPay("later")} />
             <span><b>Pay later, {rupees(TSHIRT.price)}.</b> Send your details now and add the slip after you pay.</span>
+          </label>
+          <label>
+            <input type="radio" name="pay" value="school" checked={pay === "school"} onChange={() => setPay("school")} />
+            <span><b>Pay at school, {rupees(TSHIRT.price)}.</b> Send your details now and pay when you collect your T-shirt at school.</span>
           </label>
         </div>
       </fieldset>
