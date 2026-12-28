@@ -18,6 +18,7 @@ export default function ShirtViewer({ still, onSettled }: { still: boolean; onSe
   const wake = useRef(() => {});
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View | null>("Front");
+  const [close, setClose] = useState(false); // zoomed in: the bottom of the shirt is not shown
 
   useEffect(() => { held.current = still; if (!still) wake.current(); }, [still]);
 
@@ -127,12 +128,18 @@ export default function ShirtViewer({ still, onSettled }: { still: boolean; onSe
   return (
     <div className={styles.viewer}>
       <div ref={box} className={styles.stage} data-ready={ready || undefined}>
+        {/* A ring on the floor around the shirt. It is behind the shirt, so the shirt hides its back part. */}
+        <svg className={styles.ring} data-hidden={close || undefined} viewBox="0 0 620 150" aria-hidden="true">
+          <path d="M248 125.8A290 52 0 1 1 400 124.4L400 120.7A287.5 49 0 1 0 248 122.1Z" />
+          <path d="M372 123 399 111.5V133.5Z" />
+          <text x="311" y="134" textAnchor="middle">360°</text>
+        </svg>
         <Image src="/tshirt/shirt-front.webp" alt="Black polo shirt with gold trims, the Science Society logo, the college crest and gold molecules on the front" fill priority unoptimized className={styles.poster} />
       </div>
       {ready && (
         <div className={styles.views} role="group" aria-label="View of the shirt">
           {(Object.keys(VIEWS) as View[]).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); goTo.current(v); }}>{v}</button>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); setClose(VIEWS[v][1] > 0); goTo.current(v); }}>{v}</button>
           ))}
         </div>
       )}

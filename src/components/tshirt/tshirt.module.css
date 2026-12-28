@@ -35,6 +35,9 @@
 
 .stage { position: relative; height: min(112vw, 56svh); cursor: grab; }
 .stage:active { cursor: grabbing; }
+.ring { position: absolute; bottom: 0; left: 50%; height: 15%; aspect-ratio: 620 / 150; transform: translateX(-50%); fill: var(--ink); pointer-events: none; transition: opacity .3s .5s; }
+.ring[data-hidden] { opacity: 0; transition: opacity .1s; } /* comes back after the shirt has zoomed out */
+.ring text { font: 500 36px "DM Sans", sans-serif; }
 .stage canvas { position: absolute; inset: 0; touch-action: pan-y; mask-image: linear-gradient(#000 93%, transparent); }
 .poster { object-fit: contain; pointer-events: none; }
 .stage[data-ready] .poster { visibility: hidden; }
@@ -49,6 +52,14 @@
 .second { background: none; }
 .second:hover { background: var(--pale); }
 .main:disabled, .second:disabled { opacity: .65; cursor: default; }
+
+/* The slogan slides to the left without end: 24 copies move by half of them, so the start never shows. */
+.slogan { margin: 0; padding: 11px 0; overflow: hidden; background: var(--ink); color: var(--gold); text-transform: uppercase; white-space: nowrap; font: 400 1rem / 1.3 "DM Sans", sans-serif; }
+.run { display: flex; width: max-content; animation: slide 110s linear infinite; }
+.run span { display: flex; align-items: center; }
+.run span::after { content: ""; width: 6px; height: 6px; margin-inline: 24px; border-radius: 50%; background: currentColor; }
+@keyframes slide { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .run { animation: none; } }
 
 .order { background: var(--pale); padding: 64px 20px 96px; scroll-margin-top: 0; }
 .order > * { max-width: 680px; margin-inline: auto; }

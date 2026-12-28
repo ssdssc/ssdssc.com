@@ -66,6 +66,8 @@ export default function TshirtPage() {
         <ShirtViewer still={phase !== "done"} onSettled={shirtSettled} />
       </section>
 
+      <p className={styles.slogan}><span className={styles.run}>{Array.from({ length: 24 }, (_, i) => <span key={i} aria-hidden={i > 0 || undefined}>We imagine, imagination lives on</span>)}</span></p>
+
       <section id="order" className={styles.order}>
         <h2>{TSHIRT.open ? "Pre-order" : "Pre-orders are closed"}</h2>
         {TSHIRT.open && <><p className={styles.intro}>For students of D. S. Senanayake College. One shirt in each order.</p><OrderForm price={price} onPrice={correct} /></>}
