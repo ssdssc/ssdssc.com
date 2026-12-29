@@ -49,7 +49,7 @@ export function changeData(db, method, path, b) {
         Object.assign(out, { wa_server_id: server_id, wa_option: option, wa_votes: found.votes });
       } else Object.assign(out, { wa_server_id: null, wa_option: null, wa_votes: null });
     }
-    need(!Object.keys(b).some((k) => k.startsWith("override_")), "Votes, likes, comments and reshares are counted automatically and cannot be typed in");
+    need(!Object.keys(b).some((k) => k.startsWith("override_")), "Votes, likes, comments and reposts are counted automatically and cannot be typed in");
     if ("ig_media_id" in b) {
       const post = b.ig_media_id ? db.doc.ig.posts.find((p) => p.id === b.ig_media_id) : null;
       need(!b.ig_media_id || post, "Instagram post not found");

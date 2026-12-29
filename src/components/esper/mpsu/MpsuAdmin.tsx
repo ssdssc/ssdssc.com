@@ -59,7 +59,7 @@ interface AdminData {
 }
 
 const API = "/api/esper/mpsu";
-const WEIGHTS: [Metric, string][] = [["votes", "Vote"], ["likes", "Like"], ["comments", "Comment"], ["shares", "Reshare"]];
+const WEIGHTS: [Metric, string][] = [["votes", "Vote"], ["likes", "Like"], ["comments", "Comment"], ["shares", "Repost"]];
 const POLL_SIZE = 12; // WhatsApp allows 12 options in one poll
 
 const when = (t: number) =>
@@ -414,12 +414,12 @@ export default function MpsuAdmin() {
       </div>
 
       <h2>Science unions</h2>
-      <p className={styles.muted}>Votes, likes, comments and reshares are counted automatically and cannot be changed here.</p>
+      <p className={styles.muted}>Votes, likes, comments and reposts are counted automatically and cannot be changed here.</p>
       <p className={styles.muted}>Put each school&apos;s own hashtag in its Instagram caption and the post links by itself. Click a hashtag to copy it.</p>
       <div className={styles.scroll}>
         <table>
           <thead>
-            <tr>{["Union", "WhatsApp poll option", "Hashtag", "Instagram post", "Votes", "Likes", "Comments", "Reshares", "Points", "Show"].map((h) => <th key={h}>{h}</th>)}</tr>
+            <tr>{["Union", "WhatsApp poll option", "Hashtag", "Instagram post", "Votes", "Likes", "Comments", "Reposts", "Points", "Show"].map((h) => <th key={h}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {unions.map((u) => (

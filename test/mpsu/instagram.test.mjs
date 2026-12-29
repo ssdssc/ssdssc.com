@@ -4,7 +4,7 @@ import { emptyDoc, openDoc } from "../../src/lib/mpsu-engine/db.mjs";
 import { readInstagram } from "../../src/lib/mpsu-engine/instagram.mjs";
 
 /** A made-up Instagram with one post for the first school. */
-function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ username: "a" }, { username: "a" }, { username: "ss.dssc" }] } = {}) {
+function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ username: "a" }, { username: "a" }, { username: "ss.dssc" }], insights = [{ name: "reposts", values: [{ value: 4 }] }] } = {}) {
   const db = openDoc(emptyDoc());
   db.addUnion("Ananda");
   const { hashtag } = db.listUnions()[0];
@@ -16,7 +16,7 @@ function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ u
       "me/assigned_instagram_accounts": { data: accounts },
       me: { username: "ss.dssc" },
       [url.host === "graph.facebook.com" ? "17/media" : "me/media"]: { data: [{ id: "900", caption: `Vote! #${hashtag}`, permalink: "https://www.instagram.com/p/x/", timestamp: "2027-01-01T00:00:00+0000", like_count: 12, comments_count: 3 }] },
-      "900/insights": { data: [{ name: "shares", values: [{ value: 4 }] }] },
+      "900/insights": { data: insights },
       "900/comments": { data: comments },
     }[path];
     return reply ? { ok: true, json: async () => reply } : { ok: false, status: 400, json: async () => ({ error: { message: `no ${path}` } }) };
@@ -24,10 +24,10 @@ function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ u
   const logins = { get: async () => kept.at(-1) ?? null, put: async (v) => { kept.push(v); } };
   return { db, calls, kept, read: (envToken) => readInstagram(db, { envToken, logins, fetchImpl }) };
 }
-const numbers = (db) => { const u = db.listUnions()[0]; return [u.ig_likes, u.ig_commenters, u.ig_shares]; };
+const numbers = (db) => { const u = db.listUnions()[0]; return [u.ig_likes, u.ig_commenters, u.ig_reposts]; };
 
 for (const [name, token, host] of [["unified", "EAAtest", "graph.facebook.com"], ["Instagram", "IGtest", "graph.instagram.com"]]) {
-  test(`${name} login: likes, people who commented and reshares are read`, async () => {
+  test(`${name} login: likes, people who commented and reposts are read`, async () => {
     const { db, calls, read } = setup();
     await read(token);
     assert.equal(db.doc.ig.error, null);
@@ -43,6 +43,21 @@ test("unified login: the token is not copied, and a missing account is explained
   await read("EAAtest");
   assert.match(db.doc.ig.error, /not connected to an Instagram account/);
   assert.equal(kept.length, 0);
+});
+
+test("likes, comments and reposts give points", async () => {
+  const { db, read } = setup();
+  await read("EAAtest");
+  const [row] = db.liveRows();
+  assert.equal(row.shares, 4);
+  assert.equal(row.points, 12 + 2 + 4); // likes, one person who commented, reposts
+});
+
+test("a missing repost number is reported", async () => {
+  const { db, read } = setup({ insights: [] });
+  await read("EAAtest");
+  assert.match(db.doc.ig.warning, /no repost number/);
+  assert.equal(db.liveRows()[0].shares, 0);
 });
 
 test("comments without names are reported, not counted as nobody", async () => {

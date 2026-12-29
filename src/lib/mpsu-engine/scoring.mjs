@@ -12,7 +12,7 @@ export function effectiveMetrics(union, commentMode = "unique") {
     votes: union.wa_votes,
     likes: union.ig_likes,
     comments: commentMode === "all" ? union.ig_comments : union.ig_commenters,
-    shares: union.ig_shares,
+    shares: union.ig_reposts, // Instagram's Repost button. The saved points and history call it "shares".
   };
   return Object.fromEntries(METRICS.map((m) => [m, collected[m] ?? 0]));
 }

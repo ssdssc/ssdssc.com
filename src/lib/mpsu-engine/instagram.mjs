@@ -88,11 +88,12 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
       else warnings.push(`${u.name}: likes are hidden on this post`);
 
       try {
-        const ins = await api(`${u.ig_media_id}/insights`, { metric: "shares" });
-        const m = ins.data?.find((d) => d.name === "shares");
+        const ins = await api(`${u.ig_media_id}/insights`, { metric: "reposts" });
+        const m = ins.data?.find((d) => d.name === "reposts");
         const value = m?.values?.[0]?.value ?? m?.total_value?.value;
-        if (value != null) fields.ig_shares = value;
-      } catch (e) { warnings.push(`${u.name}: shares not read (${e.message})`); }
+        if (value != null) fields.ig_reposts = value;
+        else warnings.push(`${u.name}: Instagram gave no repost number`);
+      } catch (e) { warnings.push(`${u.name}: reposts not read (${e.message})`); }
 
       // Reading every comment is the slow part, so only do it when the count moved.
       if (post.comments_count != null && (post.comments_count !== u.ig_comments || u.ig_commenters == null)) {
