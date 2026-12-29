@@ -9,7 +9,7 @@ import { postUnionPolls } from "./whatsapp-post.mjs";
  * Runs the leaderboard: reads votes, and carries out what an admin chooses.
  * "later" keeps a slow job going after the page already has its answer.
  */
-const INSTAGRAM_EVERY = 30 * 60_000;
+const INSTAGRAM_EVERY = 4 * 60_000; // under 5, so every timed read of the votes also reads Instagram
 const BUSY = "WhatsApp is being read right now. Try again in a minute.";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
