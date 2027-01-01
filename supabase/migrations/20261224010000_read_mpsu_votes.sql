@@ -1,5 +1,5 @@
 -- Opens the public leaderboard scores every minute, day and night. The website itself starts
--- a new read of the WhatsApp votes when the numbers are more than 5 minutes old.
+-- a new read of the WhatsApp votes when the numbers are more than about 2 minutes old.
 -- Touches no tables. Safe to run again.
 -- To stop it: select cron.unschedule('esper-leaderboard-votes');
 create extension if not exists pg_cron;

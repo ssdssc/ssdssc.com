@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyDoc, openDoc } from "../../src/lib/mpsu-engine/db.mjs";
+import { isInstagramDue } from "../../src/lib/mpsu-engine/engine.mjs";
 import { readInstagram } from "../../src/lib/mpsu-engine/instagram.mjs";
 
 /** A made-up Instagram with one post for the first school. */
-function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ username: "a" }, { username: "a" }, { username: "ss.dssc" }], insights = [{ name: "reposts", values: [{ value: 4 }] }] } = {}) {
+function setup({ usage = 0, accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ username: "a" }, { username: "a" }, { username: "ss.dssc" }], insights = [{ name: "reposts", values: [{ value: 4 }] }] } = {}) {
   const db = openDoc(emptyDoc());
   db.addUnion("Ananda");
   const { hashtag } = db.listUnions()[0];
@@ -19,7 +20,7 @@ function setup({ accounts = [{ id: "17", username: "ss.dssc" }], comments = [{ u
       "900/insights": { data: insights },
       "900/comments": { data: comments },
     }[path];
-    return reply ? { ok: true, json: async () => reply } : { ok: false, status: 400, json: async () => ({ error: { message: `no ${path}` } }) };
+    return reply ? { ok: true, headers: new Headers(usage ? { "x-business-use-case-usage": JSON.stringify({ 17: [{ type: "instagram", call_count: usage, total_time: 3 }] }) } : {}), json: async () => reply } : { ok: false, status: 400, headers: new Headers(), json: async () => ({ error: { message: `no ${path}` } }) };
   };
   const logins = { get: async () => kept.at(-1) ?? null, put: async (v) => { kept.push(v); } };
   return { db, calls, kept, read: (envToken) => readInstagram(db, { envToken, logins, fetchImpl }) };
@@ -65,4 +66,17 @@ test("comments without names are reported, not counted as nobody", async () => {
   await read("EAAtest");
   assert.match(db.doc.ig.warning, /did not say who/);
   assert.equal(numbers(db)[1], null);
+});
+
+test("Instagram is read about every minute, but slows down near its limit or after an error", async () => {
+  const MINUTE = 60_000;
+  for (const [usage, error, due] of [[3, null, true], [70, null, false], [0, "blocked", false]]) {
+    const { db, read } = setup({ usage });
+    await read("EAAtest");
+    assert.equal(db.doc.ig.usage, usage);
+    const ig = { ...db.doc.ig, error };
+    assert.equal(isInstagramDue(ig, ig.lastTry + 20_000), false);
+    assert.equal(isInstagramDue(ig, ig.lastTry + MINUTE), due);
+    assert.equal(isInstagramDue(ig, ig.lastTry + 11 * MINUTE), true);
+  }
 });

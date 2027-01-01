@@ -9,7 +9,7 @@ import { openDoc } from "./db.mjs";
  *   history:<time> one row for each time numbers changed
  *   wa-login, ig-login  logins, encrypted
  */
-const SYNC_EVERY = 5 * 60_000;
+const SYNC_EVERY = 110_000; // the database calls every minute, so this makes it every 2 minutes, day and night
 const WATCHED_EVERY = 45_000; // while someone has the leaderboard or the admin page open
 const TABLE = "mpsu_state";
 export class NotReady extends Error {}
@@ -86,6 +86,19 @@ export function createStore({ url, key, fetchImpl = fetch, igConfigured = false,
     throw new Error("The leaderboard is busy. Try again.");
   }
 
+  /** Every saved change of the numbers, oldest first. "after" is the "last" of an earlier answer. Rows are named by time (20..). */
+  async function history(after = "") {
+    const points = [];
+    let last = after;
+    for (;;) {
+      const newer = last ? `&key=gt.${encodeURIComponent(prefix + last)}` : "";
+      const rows = await rest("GET", `${TABLE}?select=key,value&key=like.${encodeURIComponent(`${prefix}history:2`)}*${newer}&order=key.asc&limit=1000`);
+      for (const r of rows) points.push(...r.value);
+      if (rows.length) last = rows.at(-1).key.slice(prefix.length);
+      if (rows.length < 1000) return { points: points.sort((a, b) => a.at - b.at), last };
+    }
+  }
+
   const cipherKey = createHash("sha256").update(`mpsu-login-v1:${key}`).digest();
   async function putSecret(name, value) {
     const iv = randomBytes(12);
@@ -127,5 +140,5 @@ export function createStore({ url, key, fetchImpl = fetch, igConfigured = false,
     },
   };
 
-  return { commands, load, update, create, get, put, remove, putSecret, getSecret, scores: () => get("scores") };
+  return { commands, load, update, create, history, get, put, remove, putSecret, getSecret, scores: () => get("scores") };
 }

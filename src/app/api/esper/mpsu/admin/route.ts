@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminPage, isSameSite, runCommand, type ApiResult } from "@/lib/mpsu";
+import { adminPage, historyPage, isSameSite, runCommand, type ApiResult } from "@/lib/mpsu";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // linking a number and posting polls go on after the answer
@@ -16,7 +16,8 @@ async function reply(work: () => Promise<ApiResult>) {
 }
 
 export async function GET(request: Request) {
-  return reply(() => adminPage(request));
+  const after = new URL(request.url).searchParams.get("history");
+  return reply(() => (after === null ? adminPage(request) : historyPage(request, after)));
 }
 
 export async function POST(request: Request) {

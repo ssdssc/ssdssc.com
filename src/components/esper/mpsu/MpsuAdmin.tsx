@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import ScoreGraphs, { type Metric } from "./ScoreGraphs";
 import styles from "./MpsuAdmin.module.css";
 
-type Metric = "votes" | "likes" | "comments" | "shares";
 type Fields = Record<string, unknown>;
 
 interface Union {
@@ -157,6 +157,7 @@ export default function MpsuAdmin() {
   const [toast, setToast] = useState("");
   const [resets, setResets] = useState(0); // raised after a refused change, to put the saved values back
   const working = useRef(false);
+  const [picked, setPicked] = useState<{ id: number } | null>(null); // a new object each time, so the same school can be opened again
 
   const load = useCallback(async () => {
     try {
@@ -233,7 +234,7 @@ export default function MpsuAdmin() {
         `Linked${wa.number ? ` as +${wa.number}` : ""}.`,
         channel ? `Reading "${channel.name}".` : "Now choose a channel.",
         wa.lastSync && `Votes last read ${when(wa.lastSync)}.`,
-        channel && (wa.live ? "The live server is on, so new votes show in about a minute." : "New votes show in about a minute while this page or the leaderboard is open, and in about 5 minutes otherwise."),
+        channel && (wa.live ? "The live server is on, so new votes show in about a minute." : "New votes show in about a minute while this page or the leaderboard is open, and in about 2 minutes otherwise."),
       ].filter(Boolean).join(" ")
     : { connecting: "Connecting…", scan: "On the spare phone, open WhatsApp > Linked devices > Link a device, then scan this:" }[wa.state] ?? "Not linked.";
 
@@ -413,6 +414,8 @@ export default function MpsuAdmin() {
         </Panel>
       </div>
 
+      <ScoreGraphs unions={unions} weights={s.weights} picked={picked} fresh={data} />
+
       <h2>Science unions</h2>
       <p className={styles.muted}>Votes, likes, comments and reposts are counted automatically and cannot be changed here.</p>
       <p className={styles.muted}>Put each school&apos;s own hashtag in its Instagram caption and the post links by itself. Click a hashtag to copy it.</p>
@@ -427,6 +430,7 @@ export default function MpsuAdmin() {
                 <td>
                   <SavedInput key={`${u.name}${resets}`} className={styles.name} aria-label="Union name" maxLength={120} value={u.name} onSave={(name) => saveUnion(u.id, { name })} />
                   {u.jump && <div className={styles.warn}>Sudden jump: check this one</div>}
+                  <button className={styles.tag} onClick={() => setPicked({ id: u.id })} aria-label={`Show the graph of ${u.name}`}>See graph</button>
                 </td>
                 <td>{pollSelect(u)}</td>
                 <td><button className={styles.tag} title="Copy" aria-label={`Copy #${u.hashtag}`} onClick={() => copy(`#${u.hashtag}`)}>#{u.hashtag}</button></td>

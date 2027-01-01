@@ -47,6 +47,31 @@
 .off { opacity: .5; }
 .toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a2620; border: 1px solid var(--gold); border-radius: 8px; padding: 10px 16px; max-width: 90vw; }
 
+.graphs { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 0 0 32px; scroll-margin-top: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 14px; }
+.filters > div { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+.filters select { max-width: 100%; }
+.admin button.chosen { border-color: var(--gold); color: var(--gold); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 8px; font-size: .9rem; }
+.legend span, .tip span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i, .tip i { width: 16px; height: 3px; border-radius: 2px; flex: none; }
+.legend button { padding: 0 7px; line-height: 1.5; }
+.plot { position: relative; touch-action: pan-y; }
+.plot svg { display: block; width: 100%; }
+.plot text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot text.mark { fill: #f4f1ea; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: #1f1c17; border: 1px solid #45403a; border-radius: 8px; padding: 8px 12px; font-size: .85rem; max-width: 230px; }
+.tip > div { display: flex; flex-direction: column; }
+.rises { list-style: none; margin: 0; padding: 0; }
+.rises li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.rises li > div:first-child { flex: 1 1 300px; min-width: 0; }
+.graphs h3 { font-size: 1rem; margin: 22px 0 6px; }
+.graphs details { margin-top: 10px; }
+.graphs summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.numbers { max-height: 300px; overflow: auto; margin-top: 8px; }
+.numbers table { border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { text-align: left; padding: 4px 18px 4px 0; border-bottom: 1px solid var(--line); }
+
 .lock { padding: 18vh max(20px, calc((100vw - 300px) / 2)) 40px; }
 .lock h1 { font-size: 2rem; color: var(--gold); margin-bottom: 24px; }
 .lock button, .lock a.button { width: 100%; }

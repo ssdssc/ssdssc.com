@@ -9,9 +9,16 @@ import { postUnionPolls } from "./whatsapp-post.mjs";
  * Runs the leaderboard: reads votes, and carries out what an admin chooses.
  * "later" keeps a slow job going after the page already has its answer.
  */
-const INSTAGRAM_EVERY = 4 * 60_000; // under 5, so every timed read of the votes also reads Instagram
+const INSTAGRAM_EVERY = 50_000;
+const INSTAGRAM_SLOW = 10 * 60_000; // after an error, or when much of Instagram's allowance is used
+const INSTAGRAM_BUSY = 50; // percent of the allowance
 const BUSY = "WhatsApp is being read right now. Try again in a minute.";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Instagram stops answering an app that asks too much, so slow down well before that. */
+export function isInstagramDue({ lastTry, lastSync, error, usage }, now = Date.now()) {
+  return now - (lastTry ?? lastSync ?? 0) > (error || usage >= INSTAGRAM_BUSY ? INSTAGRAM_SLOW : INSTAGRAM_EVERY);
+}
 
 /** True while the always-on server holds the WhatsApp connection. */
 export const isServerRunning = (doc) => doc.lock?.owner === "server" && doc.lock.until > Date.now();
@@ -176,7 +183,7 @@ export function createEngine({ store, igToken = null, later, connect = withWhats
   async function readAll(force) {
     await job(async (work) => {
       const { doc } = work;
-      const igDue = igToken && (force || Date.now() - (doc.ig.lastSync ?? 0) > INSTAGRAM_EVERY);
+      const igDue = igToken && (force || isInstagramDue(doc.ig));
       await Promise.all([
         doc.wa.linked && doc.settings.waChannel ? whatsapp(work, (client) => readVotesAndDeletions(work, client, force)).catch(() => {}) : null,
         igDue ? instagram(work, { envToken: igToken, logins: { get: () => store.getSecret("ig-login"), put: (v) => store.putSecret("ig-login", v) } }) : null,

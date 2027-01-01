@@ -166,6 +166,13 @@ export async function adminPage(request: Request): Promise<ApiResult> {
   });
 }
 
+/** The saved numbers over time, for the graphs. "after" asks only for what is new. */
+export async function historyPage(request: Request, after: string): Promise<ApiResult> {
+  if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
+  if (after && !/^history:[\w:.-]{1,80}$/.test(after)) return { status: 400, body: { error: "Unknown time" } };
+  return answer(() => openStore().history(after));
+}
+
 /** Carries out one admin action. */
 export async function runCommand(request: Request, input: { method?: unknown; path?: unknown; body?: unknown }): Promise<ApiResult> {
   if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };

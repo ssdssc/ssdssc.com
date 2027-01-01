@@ -20,12 +20,28 @@ export function countCommenters(comments, ownUsername) {
   return people.size;
 }
 
+/** The highest percent of Instagram's allowance in use, from a reply's headers. */
+export function usageOf(headers) {
+  let most = 0;
+  for (const name of ["x-business-use-case-usage", "x-app-usage"]) {
+    try {
+      const found = JSON.parse(headers.get(name) ?? "{}");
+      for (const use of name === "x-app-usage" ? [found] : Object.values(found).flat()) {
+        most = Math.max(most, ...["call_count", "total_time", "total_cputime"].map((k) => Number(use[k]) || 0));
+      }
+    } catch { /* no usable number in this reply */ }
+  }
+  return most;
+}
+
 /** Reads all numbers into db. logins keeps the renewed token: { get(), put(value) }. */
 export async function readInstagram(db, { envToken, logins, fetchImpl = fetch }) {
   const status = db.doc.ig;
   const unified = envToken.startsWith("EAA");
   const HOST = unified ? UNIFIED : INSTAGRAM;
   const warnings = [];
+  let usage = 0;
+  status.lastTry = Date.now();
   const from = createHash("sha256").update(envToken).digest("hex");
   // A renewed token is ignored once the settings hold a different one.
   const kept = unified ? null : await logins.get();
@@ -38,6 +54,7 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     url.searchParams.set("access_token", login?.token ?? envToken);
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    usage = Math.max(usage, usageOf(res.headers));
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.error) throw new Error(body.error?.message || `Instagram returned ${res.status}`);
     return body;
@@ -79,10 +96,9 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
     for (const { id, post } of matched.changes) db.linkPost(id, post, false);
     warnings.push(...matched.warnings);
 
-    for (const u of db.listUnions()) {
-      if (!u.ig_media_id) continue;
+    const readPost = async (u) => {
       const post = posts.find((p) => p.id === u.ig_media_id);
-      if (!post) { warnings.push(`${u.name}: its Instagram post was not found`); continue; }
+      if (!post) { warnings.push(`${u.name}: its Instagram post was not found`); return; }
       const fields = {};
       if (post.like_count != null) fields.ig_likes = post.like_count;
       else warnings.push(`${u.name}: likes are hidden on this post`);
@@ -111,11 +127,14 @@ export async function readInstagram(db, { envToken, logins, fetchImpl = fetch })
         } catch (e) { warnings.push(`${u.name}: comments not read (${e.message})`); }
       }
       db.updateUnion(u.id, fields);
-    }
+    };
+    const linked = db.listUnions().filter((u) => u.ig_media_id);
+    for (let i = 0; i < linked.length; i += 5) await Promise.all(linked.slice(i, i + 5).map(readPost));
     status.lastSync = Date.now();
     status.error = null;
   } catch (e) {
     status.error = e.message;
   }
+  status.usage = usage;
   status.warning = warnings.length ? warnings.slice(0, 5).join(" · ") : null;
 }
