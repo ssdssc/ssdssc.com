@@ -27,8 +27,10 @@ const COLORS = ["#3987e5", "#d95926", "#199e70"]; // checked for colour blindnes
 const HOUR = 3600_000;
 const COLOMBO = 5.5 * HOUR; // Sri Lanka time, whatever the clock of this computer says
 const RANGES: [string, number | null][] = [["Last 24 hours", 24 * HOUR], ["Last 3 days", 72 * HOUR], ["All", null]];
-const HEIGHT = 300;
-const PAD = { top: 24, right: 12, bottom: 28, left: 52 };
+const HEIGHT = 320;
+const LABEL = 132; // room for a time above a fast rise
+const CLOSEST = HOUR / 3; // the most the graph zooms in
+const PAD = { top: 42, right: 12, bottom: 28, left: 52 };
 
 const number = (n: number) => n.toLocaleString("en-US");
 const date = (t: number, options: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Colombo", ...options });
@@ -76,7 +78,7 @@ function Chart({ lines, metric, from, to, bursts }: { lines: { school: School; c
   const y = (v: number) => bottom - (v / top) * (bottom - PAD.top);
 
   const room = Math.max(2, Math.floor((right - PAD.left) / 105));
-  const hours = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336, 720].find((h) => (to - from) / (h * HOUR) <= room) ?? 1440;
+  const hours = [1 / 12, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336, 720].find((h) => (to - from) / (h * HOUR) <= room) ?? 1440;
   const ticks: number[] = [];
   for (let t = Math.ceil((from + COLOMBO) / (hours * HOUR)) * hours * HOUR - COLOMBO; t <= to; t += hours * HOUR) ticks.push(t);
 
@@ -86,6 +88,17 @@ function Chart({ lines, metric, from, to, bursts }: { lines: { school: School; c
     const wanted = from + ((clientX - left - PAD.left) / (right - PAD.left)) * (to - from);
     setAt(times.reduce((best, t) => (Math.abs(t - wanted) < Math.abs(best - wanted) ? t : best)));
   };
+  // A label that would lie over the one before it is left out; the list below has every time.
+  const marks: { burst: Burst; start: number; wide: number; label: number | null }[] = [];
+  let taken = -Infinity;
+  for (const burst of [...bursts].sort((a, b) => a.from - b.from)) {
+    const start = Math.max(PAD.left, x(burst.from));
+    const wide = Math.max(6, Math.min(right, x(burst.to)) - start);
+    const center = Math.min(right - LABEL / 2, Math.max(LABEL / 2, start + wide / 2));
+    const fits = center - LABEL / 2 >= taken;
+    if (fits) taken = center + LABEL / 2;
+    marks.push({ burst, start, wide, label: fits ? center : null });
+  }
   const spot = at !== null && at >= from && at <= to ? at : null;
 
   return (
@@ -105,17 +118,17 @@ function Chart({ lines, metric, from, to, bursts }: { lines: { school: School; c
           setAt(times[Math.min(times.length - 1, Math.max(0, now + move))] ?? null);
         }}
       >
-        {bursts.map((b) => {
-          const start = Math.max(PAD.left, x(b.from));
-          const wide = Math.max(6, Math.min(right, x(b.to)) - start);
-          const center = Math.min(right - 30, Math.max(PAD.left + 30, start + wide / 2));
-          return (
-            <g key={`${b.school.id}-${b.from}`}>
-              <rect x={start} y={PAD.top} width={wide} height={bottom - PAD.top} fill="#f87171" opacity={0.22} />
-              {lines.length === 1 && bursts.length < 4 && <text className={styles.mark} x={center} y={14} textAnchor="middle">+{number(b.amount)}</text>}
-            </g>
-          );
-        })}
+        {marks.map(({ burst: b, start, wide, label }) => (
+          <g key={`${b.school.id}-${b.from}`}>
+            <rect x={start} y={PAD.top} width={wide} height={bottom - PAD.top} fill="#f87171" opacity={0.22} />
+            {label !== null && (
+              <>
+                <text className={styles.mark} x={label} y={14} textAnchor="middle">+{number(b.amount)}</text>
+                <text x={label} y={31} textAnchor="middle">{clock(b.from)} to {clock(b.to)}</text>
+              </>
+            )}
+          </g>
+        ))}
         {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={right} y1={y(v)} y2={y(v)} stroke="#2b2822" />
@@ -235,9 +248,17 @@ export default function ScoreGraphs({ unions, weights, picked, fresh }: Props) {
     const zero = l.points.findLastIndex((p) => !p[metric]);
     return l.points[Math.max(0, zero)]?.at ?? now - HOUR;
   }));
-  const from = zoom?.from ?? (range ? now - range : started);
+  const from = Math.max(started, zoom?.from ?? (range ? now - range : started));
   const to = Math.min(now, zoom?.to ?? now);
   const marked = bursts.filter((b) => b.metric === metric && shownIds.includes(b.school.id) && b.to > from && b.from < to);
+
+  /** Moves by a part of what is shown, and shows "size" times as much. Never goes outside the saved times. */
+  const change = (by: number, size: number) => {
+    const length = Math.min(now - started, Math.max(CLOSEST, (to - from) * size));
+    const middle = (from + to) / 2 + (to - from) * by;
+    const start = Math.min(now - length, Math.max(started, middle - length / 2));
+    setZoom({ from: start, to: start + length });
+  };
 
   const table: number[] = [];
   for (let t = to; t > from && table.length < 200; t -= (to - from > 24 * HOUR ? 1 : 0.25) * HOUR) {
@@ -303,6 +324,15 @@ export default function ScoreGraphs({ unions, weights, picked, fresh }: Props) {
             {lines.length > 1 && <button aria-label={`Remove ${l.school.name}`} onClick={() => setChosen(shownIds.filter((id) => id !== l.school.id))}>×</button>}
           </span>
         ))}
+      </div>
+      <div className={styles.when}>
+        <b>{span(from, to)}</b>
+        <div role="group" aria-label="Zoom">
+          <button aria-label="Earlier" title="Earlier" disabled={from <= started} onClick={() => change(-0.5, 1)}>‹</button>
+          <button aria-label="Zoom out" title="Zoom out" disabled={from <= started && to >= now} onClick={() => change(0, 2)}>−</button>
+          <button aria-label="Zoom in" title="Zoom in" disabled={to - from <= CLOSEST} onClick={() => change(0, 0.5)}>+</button>
+          <button aria-label="Later" title="Later" disabled={to >= now} onClick={() => change(0.5, 1)}>›</button>
+        </div>
       </div>
       {lines.length > 0 && <Chart lines={lines} metric={metric} from={from} to={to} bursts={marked} />}
       <p className={styles.muted}>Red marks a fast rise.</p>

@@ -18,6 +18,9 @@ const COOKIE = "mpsu_admin";
 const SESSION_MS = 12 * 60 * 60_000;
 const IP_LIMIT = 5; // wrong PINs per address in 15 minutes
 const DAY_LIMIT = 60; // wrong PINs from everyone in 24 hours
+// The test website on a computer shares the real data but has no Instagram token. If it read the
+// votes too, the real website would think everything was just read and skip Instagram.
+const STARTS_READS = process.env.NODE_ENV === "production";
 const COMMAND_WAIT_MS = 60_000;
 
 const ALLOWED: [string, RegExp][] = [
@@ -62,6 +65,7 @@ const wake = () => after(wakeServer(openStore()).catch((e) => console.error("[mp
 
 /** watched: the leaderboard is open on someone's screen, so votes are read more often. */
 export function publicScores(watched: boolean): Promise<unknown> {
+  if (!STARTS_READS) return openStore().scores().then((saved) => saved?.scores ?? { notStarted: true });
   wake();
   return engine().publicScores(watched);
 }
@@ -158,10 +162,9 @@ async function answer(work: () => Promise<unknown>): Promise<ApiResult> {
 
 export async function adminPage(request: Request): Promise<ApiResult> {
   if (!hasSession(request)) return { status: 401, body: { error: "Enter the PIN first" } };
-  wake();
   return answer(async () => {
     const e = engine();
-    await e.publicScores(true); // only to start a read when it is time for one
+    await publicScores(true); // only to start a read when it is time for one
     return { data: await e.adminData() };
   });
 }
